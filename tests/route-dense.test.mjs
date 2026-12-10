@@ -3,27 +3,96 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {deflateRawSync} from 'node:zlib';
-import {binaryIO} from '../route-binary.js';
+import {binaryIO,encodeBinaryRoute} from '../route-binary.js';
 import {denseRouteCandidates,decodeDenseRoute} from '../route-dense.js';
 import {routeCodebooks} from '../data/route-codebooks.js';
 import {routeDictionary} from '../data/route-dictionary.js';
-import {decodeRoute,encodeRoute} from '../route-model.js';
+import {compactRoutePayload,decodeRoute,encodeRoute,newRoute} from '../route-model.js';
 import {correctDungeon} from '../data/placement-corrections.js';
 const read=name=>JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`,import.meta.url)));
 const dungeons=read('dungeons').map(correctDungeon),enemies=new Map(read('enemies').map(e=>[e.id,e]));
+const currentBook=routeCodebooks.find(book=>book.build===read('manifest').buildId);
 const frame=(bytes,mode=0)=>'R5.'+Buffer.concat([Buffer.from([mode]),bytes]).toString('base64url');
 const json=payload=>'R3.'+deflateRawSync(JSON.stringify(payload)).toString('base64url');
 const content=r=>JSON.parse(JSON.stringify(r,(k,v)=>k==='id'?undefined:v));
 
+test('Affix flags preserve level, variant zero and priority targets across R3, R4 and both R5 profiles',async()=>{
+  const dungeon=dungeons.find(d=>d.id==='Level.ID.UrrakMarkets'),dictionary=routeDictionary(dungeon.id);
+  const priorityTargets=[dungeon.enemies[0].placementId];
+  for(const [options,slot] of [
+    [{priorityTargets},null],
+    [{difficulty:9,difficultyVariant:0},[9,0]],
+    [{affixOverrides:{illusions:true}},[null,[null,1]]],
+    [{priorityTargets,affixOverrides:{warpstones:true}},[null,[1]]],
+    [{difficulty:9,affixOverrides:{illusions:false}},[9,[null,0]]],
+    [{difficulty:9,difficultyVariant:0,priorityTargets,affixOverrides:{warpstones:true,illusions:false}},[[9,0],[1,0]]],
+  ]){
+    const route=Object.assign(newRoute(dungeon,dungeon.routeBuildId),options);
+    const original=structuredClone(route),payload=compactRoutePayload(route,dungeon);
+    assert.deepEqual(payload[10],slot);
+    const encoded=await encodeRoute(route,dungeon);
+    // A single priority token has the same value and delta in R3 and R4.
+    const generic=encodeBinaryRoute(payload,dictionary);
+    const dense=denseRouteCandidates(payload,dictionary);
+    assert.equal(dense.length,5);
+    for(const text of [encoded,json(payload),json(payload).replace(/^R3\./,'R4.'),frame(generic,2),frame(deflateRawSync(generic),3),...dense.map(bytes=>frame(bytes))]){
+      assert.deepEqual(content(await decodeRoute(text,dungeons,enemies)),content(original));
+    }
+    assert.deepEqual(route,original);
+    assert.equal(await encodeRoute(await decodeRoute(encoded,dungeons,enemies),dungeon),encoded);
+  }
+});
+
+test('Legacy three-flag links validate and discard the retired switch on import',async()=>{
+  const dungeon=dungeons.find(d=>d.id==='Level.ID.UrrakMarkets'),dictionary=routeDictionary(dungeon.id);
+  const route={...newRoute(dungeon,dungeon.routeBuildId),difficulty:9,difficultyVariant:0};
+  const payload=compactRoutePayload(route,dungeon);
+  for(const retired of [0,1]){
+    payload[10]=[[9,0],[1,0,retired]];
+    const binary=encodeBinaryRoute(payload,dictionary);
+    const [dense]=denseRouteCandidates(payload,dictionary);
+    for(const text of [json(payload),json(payload).replace(/^R3\./,'R4.'),frame(binary,2),frame(dense)]){
+      const copy=await decodeRoute(text,dungeons,enemies);
+      assert.deepEqual(copy.affixOverrides,{warpstones:true,illusions:false});
+      assert.deepEqual(compactRoutePayload(copy,dungeon)[10],[[9,0],[1,0]]);
+    }
+    payload[10]=[null,[null,null,retired]];
+    const copy=await decodeRoute(json(payload),dungeons,enemies);
+    assert.ok(!Object.hasOwn(copy,'affixOverrides'));
+    assert.equal(compactRoutePayload(copy,dungeon)[10],undefined);
+  }
+  for(const invalid of [null,2,-1,true,'1']){
+    payload[10]=[[9,0],[1,0,invalid]];
+    await assert.rejects(decodeRoute(json(payload),dungeons,enemies),/Invalid compact route/);
+  }
+});
+
+test('Compact overrides reject invalid flags and ambiguous difficulty tuples',async()=>{
+  const dungeon=dungeons.find(d=>d.id==='Level.ID.UrrakMarkets');
+  const route=newRoute(dungeon,dungeon.routeBuildId);
+  await assert.rejects(encodeRoute({...route,affixOverrides:{illusions:1}},dungeon),/Invalid affix/);
+  const payload=compactRoutePayload({...route,difficulty:9,difficultyVariant:0},dungeon);
+  for(const invalid of [[9,null],[9,true],[9,-1],[9,2],[9,0,1],[[9], [1]],[[9,2],[1]],[[9,0],[1],0],
+    [null,[]],[null,[null]],[null,[0,null]],[null,[0,0,0,1]],[9,[true]],[9,['1']],[9,[2]],[9,[-1]],[9,[0.5]],[9,[[1]]]]){
+    payload[10]=invalid;
+    await assert.rejects(decodeRoute(json(payload),dungeons,enemies),/difficulty|compact route/i);
+  }
+  const pinnacle=dungeons.find(d=>d.id==='Level.ID.SandTomb');
+  const plain=newRoute(pinnacle,pinnacle.routeBuildId);
+  assert.equal(await encodeRoute({...plain,affixOverrides:{illusions:true}},pinnacle),await encodeRoute(plain,pinnacle));
+});
+
 test('Frozen codebook IDs, names, groups and modifier defaults never change',()=>{
   assert.equal(createHash('sha256').update(JSON.stringify(routeCodebooks[0])).digest('hex'),
     '10ddad2a4938379c83f7e19620f5e6038094bf5dd2b23db41a9092db6df7058c');
+  assert.equal(createHash('sha256').update(JSON.stringify(routeCodebooks[1])).digest('hex'),
+    '908587b5f3a25dd7ef788b7758c487705a66bb8a06b875b6ddff187823c2576d');
 });
 
 test('Every R5 membership mode preserves seeded partial packs, permutations, empty pulls and arbitrary metadata',async()=>{
   let seed=52719;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
   for(const dungeon of dungeons){
-    const dictionary=routeDictionary(dungeon.id),book=routeCodebooks[0].dungeons.find(d=>d.id===dungeon.id.slice(9));
+    const dictionary=routeDictionary(dungeon.id),book=currentBook.dungeons.find(d=>d.id===dungeon.id.slice(9));
     for(let trial=0;trial<8;trial++){
       const count=trial+1,pulls=Array.from({length:count},()=>[[]]);
       const members=dungeon.enemies.map(e=>dictionary.placements.indexOf(e.placementId));
@@ -35,7 +104,7 @@ test('Every R5 membership mode preserves seeded partial packs, permutations, emp
         [book.maps[0],2,[[1.25,-3.5],[99999.999,-99999.999]],'#abc123','\u0442\u0435\u043a\u0441\u0442',null],
         [book.maps.at(-1),0,[[100,20],[-12.75,13.01],[0,0]],null,'',5],
       ];
-      const payload=[book.id,routeCodebooks[0].build,'m1','\u041b\u044e\u0431\u043e\u0435 \u0438\u043c\u044f · #007',pulls,drawings,null,book.mods,null,[]];
+      const payload=[book.id,currentBook.build,'m1','\u041b\u044e\u0431\u043e\u0435 \u0438\u043c\u044f · #007',pulls,drawings,null,book.mods,null,[]];
       const expected=await decodeRoute(json(payload),dungeons,enemies);
       const variants=denseRouteCandidates(payload,dictionary);assert.equal(variants.length,5);
       for(const bytes of variants){

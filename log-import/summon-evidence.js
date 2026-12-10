@@ -1,6 +1,7 @@
 import {matchingConfig} from './matching-config.js';
 import {repeatedSummonPatterns} from './summon-patterns.js';
 import {classifyGameSummons} from './game-summons.js';
+import {mirrorImageEffectID} from '../data/game-summon-rules.js';
 // Direct Fellowship Logs identity and known mechanics take precedence over
 // the generic proximity and repeated-wave fallbacks below.
 export const verifiedSummonRules=Object.freeze([
@@ -16,6 +17,14 @@ export const verifiedSummonRules=Object.freeze([
 export function classifySummons({fightID,actors,rows,events,rules=verifiedSummonRules,bossAddRadius=matchingConfig.bossAddRadius}){
   const actorByID=new Map(actors.map(a=>[a.id,a])),result=new Map();
   const scoped=events.filter(e=>e.fight===fightID);
+  // A copy can share both an NPC type and the original's exact coordinates.
+  // The copy effect is instance-specific even in position-only buff samples.
+  const copies=new Map();
+  for(const e of scoped){
+    if(e.type!=='applybuff'||e.fake||e.abilityGameID!==mirrorImageEffectID||
+      !Number.isInteger(e.targetInstance)||e.targetInstance<1||actorByID.get(e.targetID)?.type!=='NPC')continue;
+    copies.set(`${e.targetID}:${e.targetInstance}`,e);
+  }
   for(const row of rows){
     const direct=scoped.find(e=>e.type==='summon'&&e.targetID===row.actorID&&
       (e.targetInstance===row.instance||e.targetInstance==null&&rows.filter(r=>r.actorID===row.actorID).length===1)&&e.timestamp<=row.firstTime);
@@ -23,6 +32,10 @@ export function classifySummons({fightID,actors,rows,events,rules=verifiedSummon
     const owner=actorByID.get(row.actorID)?.petOwner;
     if(owner>0&&actorByID.get(owner)?.type==='NPC'){
       result.set(row.key,{key:row.key,classification:'summon',basis:'fl-npc-owner',sourceID:owner});continue;
+    }
+    const copy=copies.get(row.key);
+    if(copy){
+      result.set(row.key,{key:row.key,classification:'summon',basis:'mirror-image-effect',time:copy.timestamp});continue;
     }
     // An exact static anchor is counterevidence to excluding a late-pulled pack.
     if(row.nearest?.[0]?.distance<2)continue;

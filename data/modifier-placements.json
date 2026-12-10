@@ -1,97 +1,199 @@
 {
-  "buildId": "26122410",
+  "buildId": "27271866",
   "dungeons": {
-    "Level.ID.DesertDunes": {
+    "Level.ID.DemonicRitual": {
       "empowered": [
-        "placement-game-a84e75bd-49dbcba5-de3590a1-64b328b9",
-        "placement-game-d7f8bb9b-4659e4ae-6eef519b-744fe6c4"
+        "placement-game-1ae8158f-b7a03c46-a8543d6e-7cb151c3",
+        "placement-game-3eff16ed-4076d4fc-d2753aa2-a98ea1b8",
+        "placement-game-7cb02d2d-59ec3fb7-a1827c8b-2f55df54",
+        "placement-game-baea44a7-45c4c6db-7d541582-7304e0f8",
+        "placement-game-c5f47924-088c3eba-aa92e269-17737a68",
+        "placement-game-e1f6c947-3d513e08-a6caee99-8ff73715",
+        "placement-game-e7934ec6-94933699-b74d91e8-c2b714dc"
       ],
       "ghorn": {
         "placementId": "modifier:ghorn",
-        "packId": "pack-game-361db03b739eee7eae3efd5f",
+        "packId": "pack-game-333339615e6d7623283a1263",
         "replacedEnemies": [
-          "placement-game-4312e494-46830f7e-93d3e993-cda83a3e",
-          "placement-game-4435e0d0-4ad51fd0-ab5da7aa-328bd2a6",
-          "placement-game-45b0412d-45100f1b-34285399-e6b3946a",
-          "placement-game-5be60974-46b26186-4eff78a2-ff9d297b",
-          "placement-game-89cfb8fc-4f2161b2-affd9d91-4792e071",
-          "placement-game-9db3a589-4c2eae0d-8912b996-4a28ea7d",
-          "placement-game-b6e1d69d-44e8891b-1aeddb9a-6a61e2b2",
-          "placement-game-ee4a4faa-40ce5649-e1fd83b7-7b0096ad"
+          "placement-game-05ff8687-cedd30ff-b7d3a0aa-34dc2b26",
+          "placement-game-0b13adcc-54263ed7-9a6ed366-418ab7d2",
+          "placement-game-10ce0b34-4f65374c-9a593ec8-259984a1",
+          "placement-game-1ebc0e05-57553cea-b5572841-5f322449",
+          "placement-game-272c0694-ffae3f42-a1c1288b-f9eda54c",
+          "placement-game-36293e89-cf6c39dd-bea780eb-b053104f",
+          "placement-game-3ce6a6ca-7d0a3f58-812aa620-44c78bf3",
+          "placement-game-4187eda0-aaaa3c34-bbab0cc9-4a49eec6",
+          "placement-game-430686eb-72693bab-b131ce44-2cd44cae",
+          "placement-game-450b2a16-627430e1-98f64fcf-c03821d8",
+          "placement-game-493405a4-e0343a90-9e3e95c2-ba1eadfd",
+          "placement-game-493a26f1-e8a83870-a69635aa-3fc699be",
+          "placement-game-4e2daee5-235d34fa-8411a2e5-30ef849d",
+          "placement-game-599e6dbd-16f33838-b6203a59-b7e14a60",
+          "placement-game-5ec9fbc5-9b373d2a-b8a6b166-b4d4ff71",
+          "placement-game-62653e44-d42736e4-a9ef993e-76bd11fa",
+          "placement-game-66c12c54-3ae63193-9aa12195-f636809e",
+          "placement-game-6a42aade-464a3c03-81744494-df7ec509",
+          "placement-game-6c1bdd77-612438b9-99f3363c-6cab76e6",
+          "placement-game-6c37cb43-98c83c56-abd11986-0736bb2b",
+          "placement-game-6d956b5d-cd6f3e90-9fe773e0-52d3d759",
+          "placement-game-75cc7e3f-3ac830f0-bbff1ea2-5a09aae1",
+          "placement-game-872a7548-a2943be4-846d77c3-99c5caa9",
+          "placement-game-8a4f3bbb-bd1032f7-9b1bb8ad-3e35a7a7",
+          "placement-game-94269e0f-995f30e0-8b7759d5-cadb66f5",
+          "placement-game-95db6edd-80c03341-a90af04d-4c9d1de6",
+          "placement-game-9891f97b-71c93643-add919b9-39a68f26",
+          "placement-game-99bea8de-152f398b-85a2c0ba-554a3d80",
+          "placement-game-99d3c5eb-fda232f5-b019d7ce-f8e6e1e8",
+          "placement-game-9b034ad5-c12731aa-9530ac87-b7ba64d6",
+          "placement-game-9cb4846e-3d8b3c13-88fb1c96-50cb83b5",
+          "placement-game-a43e8b9e-bc1231eb-b66c5b2e-e0cc0542",
+          "placement-game-aab97b2b-cfc8362a-8e4976c6-9deb7f1c",
+          "placement-game-b5106653-dccf32ad-8de0b3af-a6b62d56",
+          "placement-game-b527e1f5-5fe83314-a94b9477-f61104b7",
+          "placement-game-b8262eae-ee8f3afb-a7abf6b1-52784fbf",
+          "placement-game-cef76c02-f55831dd-a0d1b268-7f9f4f66",
+          "placement-game-d422e1f9-18db3bd4-90117715-f0dc90a7",
+          "placement-game-dcf0b175-9aba393e-ad1642d5-67eb8513",
+          "placement-game-e2f6659e-c3a132b2-8497b316-d6f6db00",
+          "placement-game-e5c998e3-17f23e53-b6cde434-c398de7f",
+          "placement-game-e7bbf9b1-e3423860-9b0c5d9a-99d8b1bb",
+          "placement-game-ef2c6ac0-14ba3046-a00515a6-7fa19763"
         ],
+        "mapImageId": "Level.ID.DemonicRitual:T_Map_Demonicritual_UpperFloor",
         "worldPosition": {
-          "x": -9409.87,
-          "y": -28646.248,
-          "z": 1495.8723
+          "x": 10029.122,
+          "y": 5084.8394,
+          "z": -900.00006
         },
-        "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_Start",
         "mapPosition": {
-          "x": 0.6229580333333335,
-          "y": 0.3489334
+          "x": 0.6431241553571428,
+          "y": 0.5724635
         },
         "spawns": [
           {
             "placementId": "modifier:ghorn",
-            "packId": "pack-game-361db03b739eee7eae3efd5f",
+            "packId": "pack-game-333339615e6d7623283a1263",
             "replacedEnemies": [
-              "placement-game-4312e494-46830f7e-93d3e993-cda83a3e",
-              "placement-game-4435e0d0-4ad51fd0-ab5da7aa-328bd2a6",
-              "placement-game-45b0412d-45100f1b-34285399-e6b3946a",
-              "placement-game-5be60974-46b26186-4eff78a2-ff9d297b",
-              "placement-game-89cfb8fc-4f2161b2-affd9d91-4792e071",
-              "placement-game-9db3a589-4c2eae0d-8912b996-4a28ea7d",
-              "placement-game-b6e1d69d-44e8891b-1aeddb9a-6a61e2b2",
-              "placement-game-ee4a4faa-40ce5649-e1fd83b7-7b0096ad"
+              "placement-game-05ff8687-cedd30ff-b7d3a0aa-34dc2b26",
+              "placement-game-0b13adcc-54263ed7-9a6ed366-418ab7d2",
+              "placement-game-10ce0b34-4f65374c-9a593ec8-259984a1",
+              "placement-game-1ebc0e05-57553cea-b5572841-5f322449",
+              "placement-game-272c0694-ffae3f42-a1c1288b-f9eda54c",
+              "placement-game-36293e89-cf6c39dd-bea780eb-b053104f",
+              "placement-game-3ce6a6ca-7d0a3f58-812aa620-44c78bf3",
+              "placement-game-4187eda0-aaaa3c34-bbab0cc9-4a49eec6",
+              "placement-game-430686eb-72693bab-b131ce44-2cd44cae",
+              "placement-game-450b2a16-627430e1-98f64fcf-c03821d8",
+              "placement-game-493405a4-e0343a90-9e3e95c2-ba1eadfd",
+              "placement-game-493a26f1-e8a83870-a69635aa-3fc699be",
+              "placement-game-4e2daee5-235d34fa-8411a2e5-30ef849d",
+              "placement-game-599e6dbd-16f33838-b6203a59-b7e14a60",
+              "placement-game-5ec9fbc5-9b373d2a-b8a6b166-b4d4ff71",
+              "placement-game-62653e44-d42736e4-a9ef993e-76bd11fa",
+              "placement-game-66c12c54-3ae63193-9aa12195-f636809e",
+              "placement-game-6a42aade-464a3c03-81744494-df7ec509",
+              "placement-game-6c1bdd77-612438b9-99f3363c-6cab76e6",
+              "placement-game-6c37cb43-98c83c56-abd11986-0736bb2b",
+              "placement-game-6d956b5d-cd6f3e90-9fe773e0-52d3d759",
+              "placement-game-75cc7e3f-3ac830f0-bbff1ea2-5a09aae1",
+              "placement-game-872a7548-a2943be4-846d77c3-99c5caa9",
+              "placement-game-8a4f3bbb-bd1032f7-9b1bb8ad-3e35a7a7",
+              "placement-game-94269e0f-995f30e0-8b7759d5-cadb66f5",
+              "placement-game-95db6edd-80c03341-a90af04d-4c9d1de6",
+              "placement-game-9891f97b-71c93643-add919b9-39a68f26",
+              "placement-game-99bea8de-152f398b-85a2c0ba-554a3d80",
+              "placement-game-99d3c5eb-fda232f5-b019d7ce-f8e6e1e8",
+              "placement-game-9b034ad5-c12731aa-9530ac87-b7ba64d6",
+              "placement-game-9cb4846e-3d8b3c13-88fb1c96-50cb83b5",
+              "placement-game-a43e8b9e-bc1231eb-b66c5b2e-e0cc0542",
+              "placement-game-aab97b2b-cfc8362a-8e4976c6-9deb7f1c",
+              "placement-game-b5106653-dccf32ad-8de0b3af-a6b62d56",
+              "placement-game-b527e1f5-5fe83314-a94b9477-f61104b7",
+              "placement-game-b8262eae-ee8f3afb-a7abf6b1-52784fbf",
+              "placement-game-cef76c02-f55831dd-a0d1b268-7f9f4f66",
+              "placement-game-d422e1f9-18db3bd4-90117715-f0dc90a7",
+              "placement-game-dcf0b175-9aba393e-ad1642d5-67eb8513",
+              "placement-game-e2f6659e-c3a132b2-8497b316-d6f6db00",
+              "placement-game-e5c998e3-17f23e53-b6cde434-c398de7f",
+              "placement-game-e7bbf9b1-e3423860-9b0c5d9a-99d8b1bb",
+              "placement-game-ef2c6ac0-14ba3046-a00515a6-7fa19763"
             ],
+            "mapImageId": "Level.ID.DemonicRitual:T_Map_Demonicritual_UpperFloor",
             "worldPosition": {
-              "x": -9409.87,
-              "y": -28646.248,
-              "z": 1495.8723
+              "x": 10029.122,
+              "y": 5084.8394,
+              "z": -900.00006
             },
-            "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_Start",
             "mapPosition": {
-              "x": 0.6229580333333335,
-              "y": 0.3489334
+              "x": 0.6431241553571428,
+              "y": 0.5724635
             }
           }
         ]
       },
+      "witch": null
+    },
+    "Level.ID.DesertDunes": {
+      "empowered": [
+        "placement-game-162932e0-4b7af355-c0182dbd-f181a751",
+        "placement-game-6d6914e6-4799f67c-3a939094-d999bd19",
+        "placement-game-cc74acba-45555df2-331b2f8d-784000f0"
+      ],
+      "ghorn": null,
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-8dc3ff1e7aa09a09fa865c44",
+        "packId": "pack-game-e3c3d2b7629bb37d1cb9622d",
         "replacedEnemies": [
-          "placement-game-71efd390-442a2b37-d334aa8f-fa61a066",
-          "placement-game-9f88acdf-4023acff-b7912c8a-31eb9ebd",
-          "placement-game-f2340ced-40a421b5-8d5e8986-fdbeae19"
+          "placement-game-005a5e4c-4aecb5e7-0487c990-17c3a827",
+          "placement-game-048b7e22-436573cf-2441ef99-98e57dd0",
+          "placement-game-3041d5ee-4e05df02-2127548b-cb2964b9",
+          "placement-game-519f2746-4ce3071f-590c19b7-c6bc5129",
+          "placement-game-80f30f4d-43a13b79-6f5370a2-ea6cb9ec",
+          "placement-game-8cdf1249-4d2eb91c-c3aeecbf-98c209bb",
+          "placement-game-9092e9a9-4bd60226-5508f4ab-528fecc2",
+          "placement-game-999d907c-4803dbd5-1b33768b-6d191573",
+          "placement-game-cb58f9e9-4682df67-94474cb9-b6d9b333",
+          "placement-game-d0e02e49-45dc5eb6-26ab78ac-f367301b",
+          "placement-game-d0e216bd-40300298-c174adbd-7403c71b",
+          "placement-game-e3346c92-4aafd329-0488729c-328b63d6"
         ],
+        "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_End",
         "worldPosition": {
-          "x": -14255.644,
-          "y": -40205.25,
-          "z": 2257.4822
+          "x": -5070,
+          "y": -7850,
+          "z": 0
         },
-        "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_Start",
         "mapPosition": {
-          "x": 0.4303080000000002,
-          "y": 0.5104592
+          "x": 0.44249645283018874,
+          "y": 0.6850328301886792
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-8dc3ff1e7aa09a09fa865c44",
+            "packId": "pack-game-e3c3d2b7629bb37d1cb9622d",
             "replacedEnemies": [
-              "placement-game-71efd390-442a2b37-d334aa8f-fa61a066",
-              "placement-game-9f88acdf-4023acff-b7912c8a-31eb9ebd",
-              "placement-game-f2340ced-40a421b5-8d5e8986-fdbeae19"
+              "placement-game-005a5e4c-4aecb5e7-0487c990-17c3a827",
+              "placement-game-048b7e22-436573cf-2441ef99-98e57dd0",
+              "placement-game-3041d5ee-4e05df02-2127548b-cb2964b9",
+              "placement-game-519f2746-4ce3071f-590c19b7-c6bc5129",
+              "placement-game-80f30f4d-43a13b79-6f5370a2-ea6cb9ec",
+              "placement-game-8cdf1249-4d2eb91c-c3aeecbf-98c209bb",
+              "placement-game-9092e9a9-4bd60226-5508f4ab-528fecc2",
+              "placement-game-999d907c-4803dbd5-1b33768b-6d191573",
+              "placement-game-cb58f9e9-4682df67-94474cb9-b6d9b333",
+              "placement-game-d0e02e49-45dc5eb6-26ab78ac-f367301b",
+              "placement-game-d0e216bd-40300298-c174adbd-7403c71b",
+              "placement-game-e3346c92-4aafd329-0488729c-328b63d6"
             ],
+            "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_End",
             "worldPosition": {
-              "x": -14255.644,
-              "y": -40205.25,
-              "z": 2257.4822
+              "x": -5070,
+              "y": -7850,
+              "z": 0
             },
-            "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_Start",
             "mapPosition": {
-              "x": 0.4303080000000002,
-              "y": 0.5104592
+              "x": 0.44249645283018874,
+              "y": 0.6850328301886792
             }
           }
         ]
@@ -99,308 +201,370 @@
     },
     "Level.ID.ElfMines": {
       "empowered": [
-        "placement-game-16b77151-4c37ffef-33b44287-a92028d8",
-        "placement-game-26eb683c-48c245ad-14bed2bf-e6078e06",
-        "placement-game-72b5f991-e33e348c-b1666f49-3751af0d",
-        "placement-game-849a25e1-40bfc0c8-059394ad-4ddd0ebf"
+        "placement-game-1e87aaa9-4260fa97-3d4e1db8-31d30b7b",
+        "placement-game-47dab6bb-4b8e7f7d-1fee98a7-fa187bde",
+        "placement-game-4bddb35b-46a3883d-0cbd1590-df44604f",
+        "placement-game-a72c3ec2-4ce1b026-0898c9a4-e2282601",
+        "placement-game-c244ade0-467887c4-aeb3a8b1-381c12c6"
       ],
       "ghorn": {
         "placementId": "modifier:ghorn",
-        "packId": "pack-game-f20a0962a2191c8950c1d828",
+        "packId": "pack-game-e9c5d5d296c33624862e14af",
         "replacedEnemies": [
-          "placement-game-06255471-484e3537-c59f3eb2-fd92cd91",
-          "placement-game-295128a0-4f05df84-e7e64893-c4464899",
-          "placement-game-437186b8-4b1a8616-7321758b-29aeae00",
-          "placement-game-86bc5907-44e1a90d-d819548f-cbacdd6c",
-          "placement-game-9641178d-4cf1046b-904db89f-22068ba2",
-          "placement-game-a6971369-41ffff49-91982e8a-da1c77b7",
-          "placement-game-ec76e1e7-4bf1d808-7261e590-9a901d0b",
-          "placement-game-ed6886df-4c4f44c8-90235f9b-d5483bb1"
+          "placement-game-1d7a779b-4e138924-3e9e88b6-6c7a7f9e",
+          "placement-game-564a8cde-4bf2fdb7-e1886781-25aed394",
+          "placement-game-6cc7405c-40dd36be-e5e9e8b4-73cb529f",
+          "placement-game-70f3c3eb-41a0b32f-c2818685-ab4e7550",
+          "placement-game-7c3c3746-452b91f4-2bd2b0b1-1a9c2a93",
+          "placement-game-9d61adcc-4df312b4-8b5997aa-dd8a1902",
+          "placement-game-c58965d5-436afdc6-62f6918c-89657980",
+          "placement-game-ccc58c31-43cede1b-5f5907a7-b494de7a",
+          "placement-game-f3edba6f-4b7c3604-9abac785-f864ad70"
         ],
-        "worldPosition": {
-          "x": 77451.555,
-          "y": 5983.4087,
-          "z": -3118.5986
-        },
         "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
+        "worldPosition": {
+          "x": 56780.863,
+          "y": 15302.463,
+          "z": -2050
+        },
         "mapPosition": {
-          "x": 0.41399780277777776,
-          "y": 0.44162490740740756
+          "x": 0.5002853425925925,
+          "y": 0.8244155000000001
         },
         "spawns": [
           {
             "placementId": "modifier:ghorn",
-            "packId": "pack-game-f20a0962a2191c8950c1d828",
+            "packId": "pack-game-e9c5d5d296c33624862e14af",
             "replacedEnemies": [
-              "placement-game-06255471-484e3537-c59f3eb2-fd92cd91",
-              "placement-game-295128a0-4f05df84-e7e64893-c4464899",
-              "placement-game-437186b8-4b1a8616-7321758b-29aeae00",
-              "placement-game-86bc5907-44e1a90d-d819548f-cbacdd6c",
-              "placement-game-9641178d-4cf1046b-904db89f-22068ba2",
-              "placement-game-a6971369-41ffff49-91982e8a-da1c77b7",
-              "placement-game-ec76e1e7-4bf1d808-7261e590-9a901d0b",
-              "placement-game-ed6886df-4c4f44c8-90235f9b-d5483bb1"
+              "placement-game-1d7a779b-4e138924-3e9e88b6-6c7a7f9e",
+              "placement-game-564a8cde-4bf2fdb7-e1886781-25aed394",
+              "placement-game-6cc7405c-40dd36be-e5e9e8b4-73cb529f",
+              "placement-game-70f3c3eb-41a0b32f-c2818685-ab4e7550",
+              "placement-game-7c3c3746-452b91f4-2bd2b0b1-1a9c2a93",
+              "placement-game-9d61adcc-4df312b4-8b5997aa-dd8a1902",
+              "placement-game-c58965d5-436afdc6-62f6918c-89657980",
+              "placement-game-ccc58c31-43cede1b-5f5907a7-b494de7a",
+              "placement-game-f3edba6f-4b7c3604-9abac785-f864ad70"
             ],
-            "worldPosition": {
-              "x": 77451.555,
-              "y": 5983.4087,
-              "z": -3118.5986
-            },
             "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
+            "worldPosition": {
+              "x": 56780.863,
+              "y": 15302.463,
+              "z": -2050
+            },
             "mapPosition": {
-              "x": 0.41399780277777776,
-              "y": 0.44162490740740756
+              "x": 0.5002853425925925,
+              "y": 0.8244155000000001
             }
           }
         ]
       },
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-49a8c1af88bffe3a8969e0fa",
+        "packId": "pack-game-00e1fbc4c4d4d905248776b8",
         "replacedEnemies": [
-          "placement-game-097971d2-46c9f68d-60b74baa-36028700",
-          "placement-game-100c7041-4a15449e-fdff6bab-7e4a8466",
-          "placement-game-25181daa-4d7164c6-8c090499-510151c3",
-          "placement-game-49c568d7-4ea2f7df-fb89a585-7761f9b6",
-          "placement-game-62e1ad50-45f1193c-bc134589-13347d2c",
-          "placement-game-a142591c-41a48b32-f0f735ad-541f153f",
-          "placement-game-f0712bbd-4536b54f-48415394-a15d1771"
+          "placement-game-3e8c362b-4e78ce4b-d3705a9c-4d53381f",
+          "placement-game-51736adb-4320f1b6-44c662b0-5e270bdf",
+          "placement-game-c244ade0-467887c4-aeb3a8b1-381c12c6",
+          "placement-game-da22cbe8-4174187a-922f6caa-cd1118c0",
+          "placement-game-df7539d4-4d211e19-bcb1abad-313c2cc9",
+          "placement-game-e9b34ff4-444b24b6-9dc33380-c1586f50",
+          "placement-game-f285529b-4e149546-00988f9a-65a59793"
         ],
-        "worldPosition": {
-          "x": 71797.58,
-          "y": 2555.7632,
-          "z": -2122.5278
-        },
         "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
+        "worldPosition": {
+          "x": 61748.105,
+          "y": 11068.888,
+          "z": -1920
+        },
         "mapPosition": {
-          "x": 0.38226034444444446,
-          "y": 0.5463281481481481
+          "x": 0.4610855740740741,
+          "y": 0.7324295370370371
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-49a8c1af88bffe3a8969e0fa",
+            "packId": "pack-game-00e1fbc4c4d4d905248776b8",
             "replacedEnemies": [
-              "placement-game-097971d2-46c9f68d-60b74baa-36028700",
-              "placement-game-100c7041-4a15449e-fdff6bab-7e4a8466",
-              "placement-game-25181daa-4d7164c6-8c090499-510151c3",
-              "placement-game-49c568d7-4ea2f7df-fb89a585-7761f9b6",
-              "placement-game-62e1ad50-45f1193c-bc134589-13347d2c",
-              "placement-game-a142591c-41a48b32-f0f735ad-541f153f",
-              "placement-game-f0712bbd-4536b54f-48415394-a15d1771"
+              "placement-game-3e8c362b-4e78ce4b-d3705a9c-4d53381f",
+              "placement-game-51736adb-4320f1b6-44c662b0-5e270bdf",
+              "placement-game-c244ade0-467887c4-aeb3a8b1-381c12c6",
+              "placement-game-da22cbe8-4174187a-922f6caa-cd1118c0",
+              "placement-game-df7539d4-4d211e19-bcb1abad-313c2cc9",
+              "placement-game-e9b34ff4-444b24b6-9dc33380-c1586f50",
+              "placement-game-f285529b-4e149546-00988f9a-65a59793"
             ],
-            "worldPosition": {
-              "x": 71797.58,
-              "y": 2555.7632,
-              "z": -2122.5278
-            },
             "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
+            "worldPosition": {
+              "x": 61748.105,
+              "y": 11068.888,
+              "z": -1920
+            },
             "mapPosition": {
-              "x": 0.38226034444444446,
-              "y": 0.5463281481481481
+              "x": 0.4610855740740741,
+              "y": 0.7324295370370371
             }
           }
         ]
       }
     },
     "Level.ID.FrozenKingdom": {
-      "empowered": [
-        "placement-game-084c5083-414c8c0a-38e09293-e909d48b",
-        "placement-game-27b96960-4e30efe8-e71529a5-d212a55c",
-        "placement-game-44acb705-41b94f8c-968da29a-a010625c",
-        "placement-game-557c9f40-4f537bfe-98d78fb3-68389993",
-        "placement-game-9d7ed3bc-41427adf-84c33982-a20dbf42"
-      ],
+      "empowered": [],
       "ghorn": {
         "placementId": "modifier:ghorn",
-        "packId": "pack-game-d6d7f8d8ca1a5e36d90807b2",
+        "packId": "pack-game-cd4ae3fe2087adeb6c2bb555",
         "replacedEnemies": [
-          "placement-game-3994bb92-4588e733-4f4241a0-d9185b12",
-          "placement-game-44acb705-41b94f8c-968da29a-a010625c",
-          "placement-game-6766dc5c-4aca8b4f-396c4d9e-a4ca7bb6",
-          "placement-game-8648d385-8c353427-83eb3f2f-67bdd19f",
-          "placement-game-c83e29a5-448554d8-43dcbe96-e83dd720"
+          "placement-game-0304b631-45a41bdf-7ca3558b-ef826646",
+          "placement-game-0d1790f1-4264e6de-077547b3-d069eac0",
+          "placement-game-2ad90ff4-43b10bab-bf9410b1-6b914629",
+          "placement-game-3da14a5e-46a25316-4f3b479e-d57e17dd",
+          "placement-game-55ca8328-49d0ac40-76e68292-d38cdcf7",
+          "placement-game-6d37a019-4bbfc59d-2b754bb9-40ac0dae",
+          "placement-game-88ff41d9-4a91f96f-42288cbb-17af2f0b",
+          "placement-game-a8751f42-4c356198-e954bfa5-2471f3df",
+          "placement-game-d4da806b-49e60dfd-8a99739e-8884a7f1"
         ],
-        "worldPosition": {
-          "x": 10168.172,
-          "y": -820.16846,
-          "z": 2820
-        },
         "mapImageId": "Level.ID.FrozenKingdom:T_Map_FrozenKingdom_01",
+        "worldPosition": {
+          "x": 13635.363,
+          "y": -6865.326,
+          "z": 2541.2004
+        },
         "mapPosition": {
-          "x": 0.5096363079245283,
-          "y": 0.43889106415094337
+          "x": 0.4526065198113208,
+          "y": 0.37347236603773587
         },
         "spawns": [
           {
             "placementId": "modifier:ghorn",
-            "packId": "pack-game-d6d7f8d8ca1a5e36d90807b2",
+            "packId": "pack-game-cd4ae3fe2087adeb6c2bb555",
             "replacedEnemies": [
-              "placement-game-3994bb92-4588e733-4f4241a0-d9185b12",
-              "placement-game-44acb705-41b94f8c-968da29a-a010625c",
-              "placement-game-6766dc5c-4aca8b4f-396c4d9e-a4ca7bb6",
-              "placement-game-8648d385-8c353427-83eb3f2f-67bdd19f",
-              "placement-game-c83e29a5-448554d8-43dcbe96-e83dd720"
+              "placement-game-0304b631-45a41bdf-7ca3558b-ef826646",
+              "placement-game-0d1790f1-4264e6de-077547b3-d069eac0",
+              "placement-game-2ad90ff4-43b10bab-bf9410b1-6b914629",
+              "placement-game-3da14a5e-46a25316-4f3b479e-d57e17dd",
+              "placement-game-55ca8328-49d0ac40-76e68292-d38cdcf7",
+              "placement-game-6d37a019-4bbfc59d-2b754bb9-40ac0dae",
+              "placement-game-88ff41d9-4a91f96f-42288cbb-17af2f0b",
+              "placement-game-a8751f42-4c356198-e954bfa5-2471f3df",
+              "placement-game-d4da806b-49e60dfd-8a99739e-8884a7f1"
             ],
-            "worldPosition": {
-              "x": 10168.172,
-              "y": -820.16846,
-              "z": 2820
-            },
             "mapImageId": "Level.ID.FrozenKingdom:T_Map_FrozenKingdom_01",
+            "worldPosition": {
+              "x": 13635.363,
+              "y": -6865.326,
+              "z": 2541.2004
+            },
             "mapPosition": {
-              "x": 0.5096363079245283,
-              "y": 0.43889106415094337
+              "x": 0.4526065198113208,
+              "y": 0.37347236603773587
             }
           }
         ]
       },
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-16461d4a6c9556bfc9b55697",
+        "packId": "pack-game-b7318baad04be914e0ce63eb",
         "replacedEnemies": [
-          "placement-game-3ec5dcf6-48ed8296-7a193a8e-df2e40a0",
-          "placement-game-69aa2569-cc2e3484-85ddda32-cf4a45b1",
-          "placement-game-b445be77-4c150e91-3b1dd1bb-f99333ab",
-          "placement-game-bd7ef63f-4b68bc04-47df3a9a-4a6e3540"
+          "placement-game-00aa2d4d-4162d081-37f89baa-3438aedd",
+          "placement-game-0f1a7a50-4edb13e0-03e1d7bf-7b82d93b",
+          "placement-game-28973147-4b6f45c3-ed1b5c8a-3a216cb2",
+          "placement-game-4cdef9d6-4896323a-30e797af-b17ab922",
+          "placement-game-51231341-4a380acb-cdaf9898-6f5a96c7",
+          "placement-game-b654305e-4a7a576a-ae9c7c97-884b493e",
+          "placement-game-d55a8d46-453d88da-b57089a4-7c71452a",
+          "placement-game-db1b3423-490c09a6-6b375684-1a34b158"
         ],
-        "worldPosition": {
-          "x": 2066.4646,
-          "y": -3279.1072,
-          "z": 4660
-        },
         "mapImageId": "Level.ID.FrozenKingdom:T_Map_FrozenKingdom_01",
+        "worldPosition": {
+          "x": 1061.4258,
+          "y": -2708.799,
+          "z": 4610
+        },
         "mapPosition": {
-          "x": 0.4864387726415095,
-          "y": 0.5917534679245283
+          "x": 0.4918190386792453,
+          "y": 0.6107164641509434
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-16461d4a6c9556bfc9b55697",
+            "packId": "pack-game-b7318baad04be914e0ce63eb",
             "replacedEnemies": [
-              "placement-game-3ec5dcf6-48ed8296-7a193a8e-df2e40a0",
-              "placement-game-69aa2569-cc2e3484-85ddda32-cf4a45b1",
-              "placement-game-b445be77-4c150e91-3b1dd1bb-f99333ab",
-              "placement-game-bd7ef63f-4b68bc04-47df3a9a-4a6e3540"
+              "placement-game-00aa2d4d-4162d081-37f89baa-3438aedd",
+              "placement-game-0f1a7a50-4edb13e0-03e1d7bf-7b82d93b",
+              "placement-game-28973147-4b6f45c3-ed1b5c8a-3a216cb2",
+              "placement-game-4cdef9d6-4896323a-30e797af-b17ab922",
+              "placement-game-51231341-4a380acb-cdaf9898-6f5a96c7",
+              "placement-game-b654305e-4a7a576a-ae9c7c97-884b493e",
+              "placement-game-d55a8d46-453d88da-b57089a4-7c71452a",
+              "placement-game-db1b3423-490c09a6-6b375684-1a34b158"
             ],
-            "worldPosition": {
-              "x": 2066.4646,
-              "y": -3279.1072,
-              "z": 4660
-            },
             "mapImageId": "Level.ID.FrozenKingdom:T_Map_FrozenKingdom_01",
+            "worldPosition": {
+              "x": 1061.4258,
+              "y": -2708.799,
+              "z": 4610
+            },
             "mapPosition": {
-              "x": 0.4864387726415095,
-              "y": 0.5917534679245283
+              "x": 0.4918190386792453,
+              "y": 0.6107164641509434
             }
           }
         ]
       }
     },
-    "Level.ID.MoorCastle": {
+    "Level.ID.IceCave": {
       "empowered": [
-        "placement-game-54a11ff9-9f993e65-8dd1a653-a624088d",
-        "placement-game-6c411036-47f92372-2e5b4a8b-03243af0",
-        "placement-game-795122b2-608b3604-ab854a4c-58bde37e",
-        "placement-game-9867205d-49d6f1fe-a4352f98-ecff64ad",
-        "placement-game-a0bafa6e-4ac5ec06-7d834cac-e0973d30",
-        "placement-game-c3438e38-4d7ff2c9-d35f1596-19513b8b",
-        "placement-game-d32ab2c1-4dd67cb0-498c5492-5c62a226",
-        "placement-game-f384bce6-40ea55d7-90bbadba-4a506f1e"
+        "placement-game-211240e3-4d4ea0c3-df179aa9-3128aa09",
+        "placement-game-507efff8-4113b854-7d87b89f-72af665f",
+        "placement-game-c2e71938-4c3ac669-e3a8afb6-f611e8fe"
       ],
       "ghorn": {
         "placementId": "modifier:ghorn",
-        "packId": "pack-game-cec85ebc75f81a3b9e805447",
+        "packId": "pack-game-96e89d1548967cdb5e9f79a3",
         "replacedEnemies": [
-          "placement-game-0e374591-4e28101e-8fdf0085-b93480dd",
-          "placement-game-33c897c2-4a199f0f-46a94bb0-3ca40436",
-          "placement-game-4ec60f0d-4a585837-e13346ba-569cfef2",
-          "placement-game-b0e8c6ff-40cc8449-8729f49c-50c88ba9",
-          "placement-game-b3924f10-45c0d66e-ae3071a6-adf03ef4",
-          "placement-game-ef45b96f-56273ab3-8b3a44b9-9bf0a973"
+          "placement-game-03696c06-4dbef8a4-2bfba5a0-7b7463f4",
+          "placement-game-3d7df2f4-44aba672-2c9ff6bd-824adc77",
+          "placement-game-6c0a857a-4e2676d8-a9a97882-a99b2595",
+          "placement-game-c7cf073a-4d5daf01-b2ec4caa-a8a84e92",
+          "placement-game-fe320d01-4ef2bd81-7a755fb1-03853d22",
+          "placement-game-ff8365f8-46e837ee-5d9c29ab-77a8c67e"
         ],
+        "mapImageId": "Level.ID.IceCave:T_Map_IceCave_Ending",
         "worldPosition": {
-          "x": -21561.006,
-          "y": 11649.998,
-          "z": 867.3274
+          "x": 37429.484,
+          "y": 4826.6284,
+          "z": -3166.3823
         },
-        "mapImageId": "Level.ID.MoorCastle:T_Map_MC_Global_01",
         "mapPosition": {
-          "x": 0.6149354051851852,
-          "y": 0.7447387037037037
+          "x": 0.3905581068181818,
+          "y": 0.790125818181818
         },
         "spawns": [
           {
             "placementId": "modifier:ghorn",
-            "packId": "pack-game-cec85ebc75f81a3b9e805447",
+            "packId": "pack-game-96e89d1548967cdb5e9f79a3",
             "replacedEnemies": [
-              "placement-game-0e374591-4e28101e-8fdf0085-b93480dd",
-              "placement-game-33c897c2-4a199f0f-46a94bb0-3ca40436",
-              "placement-game-4ec60f0d-4a585837-e13346ba-569cfef2",
-              "placement-game-b0e8c6ff-40cc8449-8729f49c-50c88ba9",
-              "placement-game-b3924f10-45c0d66e-ae3071a6-adf03ef4",
-              "placement-game-ef45b96f-56273ab3-8b3a44b9-9bf0a973"
+              "placement-game-03696c06-4dbef8a4-2bfba5a0-7b7463f4",
+              "placement-game-3d7df2f4-44aba672-2c9ff6bd-824adc77",
+              "placement-game-6c0a857a-4e2676d8-a9a97882-a99b2595",
+              "placement-game-c7cf073a-4d5daf01-b2ec4caa-a8a84e92",
+              "placement-game-fe320d01-4ef2bd81-7a755fb1-03853d22",
+              "placement-game-ff8365f8-46e837ee-5d9c29ab-77a8c67e"
             ],
+            "mapImageId": "Level.ID.IceCave:T_Map_IceCave_Ending",
             "worldPosition": {
-              "x": -21561.006,
-              "y": 11649.998,
-              "z": 867.3274
+              "x": 37429.484,
+              "y": 4826.6284,
+              "z": -3166.3823
             },
-            "mapImageId": "Level.ID.MoorCastle:T_Map_MC_Global_01",
             "mapPosition": {
-              "x": 0.6149354051851852,
-              "y": 0.7447387037037037
+              "x": 0.3905581068181818,
+              "y": 0.790125818181818
             }
           }
         ]
       },
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-3d7cd157fb2a4bbe7200838d",
+        "packId": "pack-game-9bce258a430376232f7bb7c6",
         "replacedEnemies": [
-          "placement-game-16cb4de0-42a6bb95-375f2aad-12ce1818",
-          "placement-game-3dc6cd7c-4268e6f5-b8fe81be-eca39257",
-          "placement-game-43472f90-4cc83112-ca233583-35914bc7",
-          "placement-game-6978db2b-4550301e-dc3e50b6-29eeeeda",
-          "placement-game-6e8604de-4ee595e0-823da69e-e3b003b6",
-          "placement-game-809bc022-4c13274c-d5a265aa-a64d54f3",
-          "placement-game-829b2b12-485f5183-777f62a8-3a74ad91",
-          "placement-game-c2b95814-4d27eabd-590f13bf-7b74d0a3"
+          "placement-game-2d09852a-478eb8ea-df8edaad-8731d0ee",
+          "placement-game-48787492-4668bf34-882ea98b-acd74ed4",
+          "placement-game-65f555a8-45a9ada1-7906ea98-95c520d4",
+          "placement-game-d3d4ac70-493525cb-2e9a1b8b-39184221",
+          "placement-game-e463624a-47d85334-b153d99b-43594c29",
+          "placement-game-ea21d71c-4034fb06-37aeb6ba-ccf3496d"
         ],
+        "mapImageId": "Level.ID.IceCave:T_Map_IceCave_StartArea",
         "worldPosition": {
-          "x": 6252.4727,
-          "y": -4575.435,
-          "z": 1164.4681
+          "x": 31331.328,
+          "y": 4714.609,
+          "z": -3028.1733
         },
-        "mapImageId": "Level.ID.MoorCastle:T_Map_MC_Global_01",
         "mapPosition": {
-          "x": 0.4646999144444444,
-          "y": 0.22967428333333328
+          "x": 0.6152477918032788,
+          "y": 0.15603560655737714
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-3d7cd157fb2a4bbe7200838d",
+            "packId": "pack-game-9bce258a430376232f7bb7c6",
             "replacedEnemies": [
-              "placement-game-16cb4de0-42a6bb95-375f2aad-12ce1818",
-              "placement-game-3dc6cd7c-4268e6f5-b8fe81be-eca39257",
-              "placement-game-43472f90-4cc83112-ca233583-35914bc7",
-              "placement-game-6978db2b-4550301e-dc3e50b6-29eeeeda",
-              "placement-game-6e8604de-4ee595e0-823da69e-e3b003b6",
-              "placement-game-809bc022-4c13274c-d5a265aa-a64d54f3",
-              "placement-game-829b2b12-485f5183-777f62a8-3a74ad91",
-              "placement-game-c2b95814-4d27eabd-590f13bf-7b74d0a3"
+              "placement-game-2d09852a-478eb8ea-df8edaad-8731d0ee",
+              "placement-game-48787492-4668bf34-882ea98b-acd74ed4",
+              "placement-game-65f555a8-45a9ada1-7906ea98-95c520d4",
+              "placement-game-d3d4ac70-493525cb-2e9a1b8b-39184221",
+              "placement-game-e463624a-47d85334-b153d99b-43594c29",
+              "placement-game-ea21d71c-4034fb06-37aeb6ba-ccf3496d"
             ],
+            "mapImageId": "Level.ID.IceCave:T_Map_IceCave_StartArea",
             "worldPosition": {
-              "x": 6252.4727,
-              "y": -4575.435,
-              "z": 1164.4681
+              "x": 31331.328,
+              "y": 4714.609,
+              "z": -3028.1733
             },
-            "mapImageId": "Level.ID.MoorCastle:T_Map_MC_Global_01",
             "mapPosition": {
-              "x": 0.4646999144444444,
-              "y": 0.22967428333333328
+              "x": 0.6152477918032788,
+              "y": 0.15603560655737714
+            }
+          }
+        ]
+      }
+    },
+    "Level.ID.MythicForest": {
+      "empowered": [
+        "placement-game-598280bd-4587a8ba-ef887aba-acf9deae",
+        "placement-game-6fbde3bf-487303ec-56ddef9c-9316e42c",
+        "placement-game-c0199917-fe0132b7-ad8c2448-faa5ef39",
+        "placement-game-c57b7c6f-415bbd0d-f44866a2-f4d6e767",
+        "placement-game-f37b4259-48b663a5-1675e08b-b5742253"
+      ],
+      "ghorn": null,
+      "witch": {
+        "placementId": "modifier:witch",
+        "packId": "pack-game-8e10a85974905253fc0ff08f",
+        "replacedEnemies": [
+          "placement-game-42e8c5bf-052f37e7-a2f7d9f3-29bb5805",
+          "placement-game-8aa0307f-41b2511b-cea189be-ee859979",
+          "placement-game-90192aff-44372c86-52194fb6-6603c200",
+          "placement-game-b0d55558-b00931f0-8bf1aceb-f6485a31",
+          "placement-game-bca15fa2-44054c56-9247e7b9-9f8ba5b3",
+          "placement-game-c0ab7c5f-4d245c62-33adf48a-6bb85f7c",
+          "placement-game-e634ffb4-59d830b9-a22bbcde-0a45619b"
+        ],
+        "mapImageId": "Level.ID.MythicForest:T_Map_MythicForest_Global",
+        "worldPosition": {
+          "x": -10485.355,
+          "y": 4102.991,
+          "z": 1593.0581
+        },
+        "mapPosition": {
+          "x": 0.4381973541666667,
+          "y": 0.6124591166666666
+        },
+        "spawns": [
+          {
+            "placementId": "modifier:witch",
+            "packId": "pack-game-8e10a85974905253fc0ff08f",
+            "replacedEnemies": [
+              "placement-game-42e8c5bf-052f37e7-a2f7d9f3-29bb5805",
+              "placement-game-8aa0307f-41b2511b-cea189be-ee859979",
+              "placement-game-90192aff-44372c86-52194fb6-6603c200",
+              "placement-game-b0d55558-b00931f0-8bf1aceb-f6485a31",
+              "placement-game-bca15fa2-44054c56-9247e7b9-9f8ba5b3",
+              "placement-game-c0ab7c5f-4d245c62-33adf48a-6bb85f7c",
+              "placement-game-e634ffb4-59d830b9-a22bbcde-0a45619b"
+            ],
+            "mapImageId": "Level.ID.MythicForest:T_Map_MythicForest_Global",
+            "worldPosition": {
+              "x": -10485.355,
+              "y": 4102.991,
+              "z": 1593.0581
+            },
+            "mapPosition": {
+              "x": 0.4381973541666667,
+              "y": 0.6124591166666666
             }
           }
         ]
@@ -408,248 +572,54 @@
     },
     "Level.ID.NightPatrol": {
       "empowered": [
-        "placement-game-105b64a8-3b3b37be-a7c67acd-99f1ee00",
-        "placement-game-27ee25f7-417cb35d-dac6aa87-235f3701",
-        "placement-game-6c394a8b-4da6d5b5-0fb6a1bb-bc6822a0",
-        "placement-game-bf545c37-453464ea-d460eb95-e62d497c"
+        "placement-game-408464f8-43805bcd-9ad025a5-478fbf86",
+        "placement-game-da6cb8e0-4a4b1227-95f8d78b-640d67c6",
+        "placement-game-ef01f5cb-4df36f39-d9cea994-720a1a93",
+        "placement-game-f81a729d-43216332-2d1dc4a9-161e744f"
       ],
-      "ghorn": {
-        "placementId": "modifier:ghorn",
-        "packId": "pack-game-a1fbf02abb8a12d0c05f8955",
-        "replacedEnemies": [
-          "placement-game-0b5cddca-4d64bf41-be369f8a-73997c26",
-          "placement-game-0d679fbb-bc3f3b53-9bbb3c54-8923db57",
-          "placement-game-10fd4ada-b2d73c61-a35636d7-d2f7504d",
-          "placement-game-4778a1a7-f6fc3f2b-949cd4a2-2312d7c6",
-          "placement-game-9f14cdbd-4edb1665-28b57aa3-f27f80ee",
-          "placement-game-e9cbec66-4b95204a-ab427986-a5c466e6"
-        ],
-        "worldPosition": {
-          "x": -18166.326,
-          "y": 28216.533,
-          "z": 11642.705
-        },
-        "mapImageId": "Level.ID.NightPatrol:T_Map_NightPatrol",
-        "mapPosition": {
-          "x": 0.45569461290322577,
-          "y": 0.43122674193548394
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:ghorn",
-            "packId": "pack-game-a1fbf02abb8a12d0c05f8955",
-            "replacedEnemies": [
-              "placement-game-0b5cddca-4d64bf41-be369f8a-73997c26",
-              "placement-game-0d679fbb-bc3f3b53-9bbb3c54-8923db57",
-              "placement-game-10fd4ada-b2d73c61-a35636d7-d2f7504d",
-              "placement-game-4778a1a7-f6fc3f2b-949cd4a2-2312d7c6",
-              "placement-game-9f14cdbd-4edb1665-28b57aa3-f27f80ee",
-              "placement-game-e9cbec66-4b95204a-ab427986-a5c466e6"
-            ],
-            "worldPosition": {
-              "x": -18166.326,
-              "y": 28216.533,
-              "z": 11642.705
-            },
-            "mapImageId": "Level.ID.NightPatrol:T_Map_NightPatrol",
-            "mapPosition": {
-              "x": 0.45569461290322577,
-              "y": 0.43122674193548394
-            }
-          }
-        ]
-      },
+      "ghorn": null,
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-9a70a3b622fb9aafbff78a03",
+        "packId": "pack-game-7e51acc8e72437bd184cb758",
         "replacedEnemies": [
-          "placement-game-166e0ae5-46478962-08dcfe9a-a6e5d24c",
-          "placement-game-1e57c9c0-445938ef-a4e80fb1-e24b35e6",
-          "placement-game-34ec938e-4a78e7f5-cb050486-d20a42cd",
-          "placement-game-84f64018-49fd7cc4-90681fb5-36cec409",
-          "placement-game-92936518-48cb7d1b-fd0415a9-669cb1f5",
-          "placement-game-b3c06cab-482f5b78-6fc96989-a325ddac",
-          "placement-game-bd1915f3-4d668aee-ffb64ab2-b36bf282",
-          "placement-game-dde5ac87-495809c8-103202ae-9ba9a266"
+          "placement-game-15bad04c-4a5ab4da-e0f2eda5-94bd3334",
+          "placement-game-69a2b0d6-468af3c3-5d723392-5f2470be",
+          "placement-game-6f8042eb-4311c311-7f2085aa-db884172",
+          "placement-game-80f78c0a-4b67ae8c-1e7fc88b-68f64903",
+          "placement-game-b8565094-4f127de5-af4b8cb5-974e80de",
+          "placement-game-eeed20d0-40ef22b5-4ac57080-ee1e339f"
         ],
-        "worldPosition": {
-          "x": -12112.021,
-          "y": 27619.625,
-          "z": 12246.27
-        },
         "mapImageId": "Level.ID.NightPatrol:T_Map_NightPatrol",
+        "worldPosition": {
+          "x": -9564.417,
+          "y": 25571.684,
+          "z": 12880
+        },
         "mapPosition": {
-          "x": 0.44606706451612904,
-          "y": 0.23592658064516137
+          "x": 0.41303575806451615,
+          "y": 0.15374580645161293
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-9a70a3b622fb9aafbff78a03",
+            "packId": "pack-game-7e51acc8e72437bd184cb758",
             "replacedEnemies": [
-              "placement-game-166e0ae5-46478962-08dcfe9a-a6e5d24c",
-              "placement-game-1e57c9c0-445938ef-a4e80fb1-e24b35e6",
-              "placement-game-34ec938e-4a78e7f5-cb050486-d20a42cd",
-              "placement-game-84f64018-49fd7cc4-90681fb5-36cec409",
-              "placement-game-92936518-48cb7d1b-fd0415a9-669cb1f5",
-              "placement-game-b3c06cab-482f5b78-6fc96989-a325ddac",
-              "placement-game-bd1915f3-4d668aee-ffb64ab2-b36bf282",
-              "placement-game-dde5ac87-495809c8-103202ae-9ba9a266"
+              "placement-game-15bad04c-4a5ab4da-e0f2eda5-94bd3334",
+              "placement-game-69a2b0d6-468af3c3-5d723392-5f2470be",
+              "placement-game-6f8042eb-4311c311-7f2085aa-db884172",
+              "placement-game-80f78c0a-4b67ae8c-1e7fc88b-68f64903",
+              "placement-game-b8565094-4f127de5-af4b8cb5-974e80de",
+              "placement-game-eeed20d0-40ef22b5-4ac57080-ee1e339f"
             ],
-            "worldPosition": {
-              "x": -12112.021,
-              "y": 27619.625,
-              "z": 12246.27
-            },
             "mapImageId": "Level.ID.NightPatrol:T_Map_NightPatrol",
-            "mapPosition": {
-              "x": 0.44606706451612904,
-              "y": 0.23592658064516137
-            }
-          }
-        ]
-      }
-    },
-    "Level.ID.PirateRaid": {
-      "empowered": [
-        "placement-6626b1dc7ac5da1503326fd2dd4ca9baa40a3445bf17387cb3db0f186d3b7c70",
-        "placement-game-264b2c2e-48996d96-a00a7aae-cd0ad424",
-        "placement-game-75ce4d05-4e58b79a-80c1b5a5-c98fd258",
-        "placement-game-8be22cd3-4af96b9d-3012dbb6-d623f7e4",
-        "placement-game-a6d594d8-4fc02007-3f84498e-ed010c01",
-        "placement-game-d4d688bd-4444e0e5-45421daa-88bc3e6e"
-      ],
-      "ghorn": {
-        "placementId": "modifier:ghorn",
-        "packId": "pack-game-1433bf397acbc59c8837ccf2",
-        "replacedEnemies": [
-          "placement-1dc9a235384ec5d180dd937d5d456ae3b081d188300d680bff938cfea0f8cdb2",
-          "placement-26348b46449563ed25304f9a8b872c183a9328b433ee811bb82f662dd53d4e22",
-          "placement-318e420348571fef114fb408b5c5b157d284feface31b5c2ebac3db50e8b4960",
-          "placement-4f47caf01c76ae697aabe6679326bcd57060ad3818e61beb721d12596c3abcdc",
-          "placement-51fa1b1807ca7db7ae1859c59c4d9f332e6cd972c339fa26875f47219f7d08d7",
-          "placement-5a1db3aafab6103bb2715a3a0514ac46d6790dd3e82a69fe2fbcfb9dc6ce84c4",
-          "placement-88aecf1a49f1e0998fbdc1399f911a9dd9fc697d5f7ee3bc4471e9fccf291175",
-          "placement-a79516cc19221d8f428a931d1ff23cf5a754e3de787cdabb20ef35dff3ed664c",
-          "placement-c74a90f23a20c7b8e9b73c41a7ab89c0350e734a903d8c360a70f361077bbbd5",
-          "placement-game-71c47648-483528a3-d57324a6-57057b2e",
-          "placement-game-f2144fd9-4b986307-b056c4b9-f6e079f8",
-          "placement-game-fad48c97-407e052b-fc49ef93-6997925d"
-        ],
-        "worldPosition": {
-          "x": -23176.463,
-          "y": -4309.0254,
-          "z": 2362.801
-        },
-        "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_JungleArea",
-        "mapPosition": {
-          "x": 0.5420741603448276,
-          "y": 0.4155484137931034
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:ghorn",
-            "packId": "pack-game-1433bf397acbc59c8837ccf2",
-            "replacedEnemies": [
-              "placement-26348b46449563ed25304f9a8b872c183a9328b433ee811bb82f662dd53d4e22",
-              "placement-4f47caf01c76ae697aabe6679326bcd57060ad3818e61beb721d12596c3abcdc",
-              "placement-51fa1b1807ca7db7ae1859c59c4d9f332e6cd972c339fa26875f47219f7d08d7",
-              "placement-5a1db3aafab6103bb2715a3a0514ac46d6790dd3e82a69fe2fbcfb9dc6ce84c4",
-              "placement-a79516cc19221d8f428a931d1ff23cf5a754e3de787cdabb20ef35dff3ed664c",
-              "placement-c74a90f23a20c7b8e9b73c41a7ab89c0350e734a903d8c360a70f361077bbbd5"
-            ],
             "worldPosition": {
-              "x": -23176.463,
-              "y": -4309.0254,
-              "z": 2362.801
+              "x": -9564.417,
+              "y": 25571.684,
+              "z": 12880
             },
-            "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_JungleArea",
             "mapPosition": {
-              "x": 0.5420741603448276,
-              "y": 0.4155484137931034
-            }
-          },
-          {
-            "placementId": "modifier:ghorn:9c1b984b-4e89735f-fbbde68f-1da0e40a",
-            "packId": "pack-game-3b85676c28b7514e487a46cb",
-            "replacedEnemies": [
-              "placement-1dc9a235384ec5d180dd937d5d456ae3b081d188300d680bff938cfea0f8cdb2",
-              "placement-318e420348571fef114fb408b5c5b157d284feface31b5c2ebac3db50e8b4960",
-              "placement-88aecf1a49f1e0998fbdc1399f911a9dd9fc697d5f7ee3bc4471e9fccf291175",
-              "placement-game-71c47648-483528a3-d57324a6-57057b2e",
-              "placement-game-f2144fd9-4b986307-b056c4b9-f6e079f8",
-              "placement-game-fad48c97-407e052b-fc49ef93-6997925d"
-            ],
-            "worldPosition": {
-              "x": -16780.826,
-              "y": -13430.053,
-              "z": 3863.2131
-            },
-            "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_JungleArea",
-            "mapPosition": {
-              "x": 0.38481506379310343,
-              "y": 0.1950092068965517
-            }
-          }
-        ]
-      },
-      "witch": {
-        "placementId": "modifier:witch",
-        "packId": "pack-game-f7abbb1bec4b816af82adec7",
-        "replacedEnemies": [
-          "placement-177668fa51baf5aaedf0ef5f48997037bbed5542e604fc56a11a2318dc58fea7",
-          "placement-4d048350497370156c792905b959d1a61b68636eecde29ba8c567ef6ee100c00",
-          "placement-62fc3c159233713319edf8dca3bdfa63f937c948b5a4c87cd0eb1c0df256f7b2",
-          "placement-8782dfa7b7fe3a2debe798f645be0cbc9ac1ddeb48bc9944d3e12be8b9b1d753",
-          "placement-game-1b8d77ea-4cddf33b-3774508e-58f0aa28",
-          "placement-game-d4d688bd-4444e0e5-45421daa-88bc3e6e"
-        ],
-        "worldPosition": {
-          "x": 6134,
-          "y": 372.0005,
-          "z": 2020.0453
-        },
-        "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_Lower",
-        "mapPosition": {
-          "x": 0.3563570705128205,
-          "y": 0.3541869146153846
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:witch",
-            "packId": null,
-            "replacedEnemies": [],
-            "worldPosition": {
-              "x": 6134,
-              "y": 372.0005,
-              "z": 2020.0453
-            },
-            "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_Lower",
-            "mapPosition": {
-              "x": 0.3563570705128205,
-              "y": 0.3541869146153846
-            }
-          },
-          {
-            "placementId": "modifier:witch:f72d7c7b-431f3fa6-023e2686-3bcceebc",
-            "packId": "pack-game-f7abbb1bec4b816af82adec7",
-            "replacedEnemies": [
-              "placement-177668fa51baf5aaedf0ef5f48997037bbed5542e604fc56a11a2318dc58fea7",
-              "placement-4d048350497370156c792905b959d1a61b68636eecde29ba8c567ef6ee100c00",
-              "placement-62fc3c159233713319edf8dca3bdfa63f937c948b5a4c87cd0eb1c0df256f7b2",
-              "placement-8782dfa7b7fe3a2debe798f645be0cbc9ac1ddeb48bc9944d3e12be8b9b1d753",
-              "placement-game-1b8d77ea-4cddf33b-3774508e-58f0aa28",
-              "placement-game-d4d688bd-4444e0e5-45421daa-88bc3e6e"
-            ],
-            "worldPosition": {
-              "x": 7770.715,
-              "y": -5138.7734,
-              "z": 3499.1711
-            },
-            "mapImageId": "Level.ID.PirateRaid:T_Map_PirateRaid_Upper",
-            "mapPosition": {
-              "x": 0.5572869405405405,
-              "y": 0.2694118675675675
+              "x": 0.41303575806451615,
+              "y": 0.15374580645161293
             }
           }
         ]
@@ -660,111 +630,63 @@
       "ghorn": null,
       "witch": null
     },
-    "Level.ID.SnowPeak": {
+    "Level.ID.ShipGraveyard": {
       "empowered": [
-        "placement-game-531f4634-445929b4-17e1c3b2-f66770c4",
-        "placement-game-5cf1b40f-455d062b-fbe79199-5b32577d",
-        "placement-game-9121b8d4-48313987-be5f5507-2b112240",
-        "placement-game-d8512139-42d634b7-1084fa91-e0dc5e96"
+        "placement-game-2329722b-41645fb1-aff8828a-4457273b",
+        "placement-game-2b02bc67-4cf177b5-14e6b1a4-35f5fd87",
+        "placement-game-764838fd-4120fc9f-1d2e43a6-7bc0d46a",
+        "placement-game-a9f92a9c-4c4c058b-81d14780-ffeebaf5",
+        "placement-game-b6cdec20-43130a9b-62fee5a5-3fa39337",
+        "placement-game-f98ade66-4bd01ceb-0a35acad-2e36cabd"
       ],
-      "ghorn": {
-        "placementId": "modifier:ghorn",
-        "packId": "pack-game-f3e089ceec500f0e151f1bbf",
-        "replacedEnemies": [
-          "placement-game-06bc8a93-443aced2-59b325a5-3e507a47",
-          "placement-game-12731ee2-c0ec38b0-a8304fa2-ccb28b6a",
-          "placement-game-1f65c214-4e3fe141-f2f106bb-2e3b5006",
-          "placement-game-267f65b9-453629f2-59d89d95-527a83bb",
-          "placement-game-5dc357f6-44401854-23d2eb8c-28554a99",
-          "placement-game-6ed25c79-4188381c-835c03af-bbf7ad55",
-          "placement-game-8041d998-4d3298d0-d79107a6-507bcd94",
-          "placement-game-85b316df-457d6b4f-4529479e-d2ddb0c8",
-          "placement-game-8d00dda7-f3e3382e-b59b22e0-36fcb78a",
-          "placement-game-b8c94b0e-4df0514f-7326049e-67ab4899",
-          "placement-game-cb18c98f-47bf4e53-ea7d74aa-a240ce56",
-          "placement-game-e68ed7f1-433c1170-c35e039c-f2edd005"
-        ],
-        "worldPosition": {
-          "x": -397.41342,
-          "y": -18047.506,
-          "z": 6811.11
-        },
-        "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
-        "mapPosition": {
-          "x": 0.5094519777777777,
-          "y": 0.4172274715555556
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:ghorn",
-            "packId": "pack-game-f3e089ceec500f0e151f1bbf",
-            "replacedEnemies": [
-              "placement-game-06bc8a93-443aced2-59b325a5-3e507a47",
-              "placement-game-12731ee2-c0ec38b0-a8304fa2-ccb28b6a",
-              "placement-game-1f65c214-4e3fe141-f2f106bb-2e3b5006",
-              "placement-game-267f65b9-453629f2-59d89d95-527a83bb",
-              "placement-game-5dc357f6-44401854-23d2eb8c-28554a99",
-              "placement-game-6ed25c79-4188381c-835c03af-bbf7ad55",
-              "placement-game-8041d998-4d3298d0-d79107a6-507bcd94",
-              "placement-game-85b316df-457d6b4f-4529479e-d2ddb0c8",
-              "placement-game-8d00dda7-f3e3382e-b59b22e0-36fcb78a",
-              "placement-game-b8c94b0e-4df0514f-7326049e-67ab4899",
-              "placement-game-cb18c98f-47bf4e53-ea7d74aa-a240ce56",
-              "placement-game-e68ed7f1-433c1170-c35e039c-f2edd005"
-            ],
-            "worldPosition": {
-              "x": -397.41342,
-              "y": -18047.506,
-              "z": 6811.11
-            },
-            "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
-            "mapPosition": {
-              "x": 0.5094519777777777,
-              "y": 0.4172274715555556
-            }
-          }
-        ]
-      },
+      "ghorn": null,
+      "witch": null
+    },
+    "Level.ID.SnowPeak": {
+      "empowered": [],
+      "ghorn": null,
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-579a4d0858f360f3a909601c",
+        "packId": "pack-game-937fae7e827aa225851b55a7",
         "replacedEnemies": [
-          "placement-game-0721887b-11a43659-98627af5-9a48ed5e",
-          "placement-game-4cf6067c-0de03c64-97689ce4-fa233582",
-          "placement-game-7c3138cd-41542725-a676e5a4-baf3a6bc",
-          "placement-game-80678972-b4653ba0-a57b0802-dec40952",
-          "placement-game-a1977cb0-4c72a03a-f892c5a7-e561ef67"
+          "placement-game-479f05bc-a6ab3aa3-a47123ba-0de618c1",
+          "placement-game-5d9bd83e-4dad3869-8bec5cb4-6c1b735f",
+          "placement-game-99d6b2d1-4fe3b794-e96329bd-a5659e7c",
+          "placement-game-ca2099d1-c0683e3f-811c33ee-58fef5e6",
+          "placement-game-e68d7bf9-4aae2714-298741a9-9fb98a88",
+          "placement-game-fef92617-70ad3027-9615cc0f-8b6ef966"
         ],
+        "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
         "worldPosition": {
-          "x": -959.0421,
-          "y": 4892.955,
+          "x": -9677.507,
+          "y": -5971.283,
           "z": 7073.9556
         },
-        "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
         "mapPosition": {
-          "x": 0.7643459888888888,
-          "y": 0.4297081088888889
+          "x": 0.6436322333333333,
+          "y": 0.6234517733333333
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-579a4d0858f360f3a909601c",
+            "packId": "pack-game-937fae7e827aa225851b55a7",
             "replacedEnemies": [
-              "placement-game-0721887b-11a43659-98627af5-9a48ed5e",
-              "placement-game-4cf6067c-0de03c64-97689ce4-fa233582",
-              "placement-game-7c3138cd-41542725-a676e5a4-baf3a6bc",
-              "placement-game-80678972-b4653ba0-a57b0802-dec40952",
-              "placement-game-a1977cb0-4c72a03a-f892c5a7-e561ef67"
+              "placement-game-479f05bc-a6ab3aa3-a47123ba-0de618c1",
+              "placement-game-5d9bd83e-4dad3869-8bec5cb4-6c1b735f",
+              "placement-game-99d6b2d1-4fe3b794-e96329bd-a5659e7c",
+              "placement-game-ca2099d1-c0683e3f-811c33ee-58fef5e6",
+              "placement-game-e68d7bf9-4aae2714-298741a9-9fb98a88",
+              "placement-game-fef92617-70ad3027-9615cc0f-8b6ef966"
             ],
+            "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
             "worldPosition": {
-              "x": -959.0421,
-              "y": 4892.955,
+              "x": -9677.507,
+              "y": -5971.283,
               "z": 7073.9556
             },
-            "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
             "mapPosition": {
-              "x": 0.7643459888888888,
-              "y": 0.4297081088888889
+              "x": 0.6436322333333333,
+              "y": 0.6234517733333333
             }
           }
         ]
@@ -772,110 +694,55 @@
     },
     "Level.ID.SpiderForest": {
       "empowered": [
-        "placement-game-41db6fb6-487543e1-a64b8b83-e387cd98",
-        "placement-game-471374d1-4b75dae6-50fb479f-ce231608",
-        "placement-game-56a5f119-4eed377f-acf91088-b5fe9c97",
-        "placement-game-a62ff2fd-4de087bd-cb05bdab-390207e0",
-        "placement-game-f2071093-47c0363e-024abfa3-c49d33ea"
+        "placement-game-01258528-4348a597-52c14cb5-cf0a07b5",
+        "placement-game-28ffcb08-44a0a350-d2285bb4-9b13ec3b",
+        "placement-game-35702848-46be822f-194a2391-1c25834b",
+        "placement-game-cc8cc17e-485ff21e-ef5a8288-70f13ecb",
+        "placement-game-eb03f591-4bb73330-ebc9128e-98cd57fa"
       ],
-      "ghorn": {
-        "placementId": "modifier:ghorn",
-        "packId": "pack-game-145e694b5d6020df2e7a8a90",
-        "replacedEnemies": [
-          "placement-game-357fe8ca-4b6c7180-cba5138e-a975247f",
-          "placement-game-35fdf3ab-471875db-e11a2fa8-0bdd9b96",
-          "placement-game-7a3d0990-48330d0f-db1c16ba-089ea745",
-          "placement-game-add2b214-407bed63-2f0b9eb7-ff770a01",
-          "placement-game-b8393cc2-464cf539-c803a7bb-386e9920",
-          "placement-game-d6640c09-4ef63f54-3fb976b9-ff3d5ce8",
-          "placement-game-e0f9e2bc-41018dd5-44a5b9a8-9da6ee5d",
-          "placement-game-e9f4117e-491538c1-59e11b96-870a7a50",
-          "placement-game-ee147423-4e228626-b702bc8e-1ff3da48",
-          "placement-game-f41c861f-47fa86ba-734c2a89-d7eca9ff"
-        ],
-        "worldPosition": {
-          "x": -12536.493,
-          "y": -3169.5938,
-          "z": 810.22485
-        },
-        "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
-        "mapPosition": {
-          "x": 0.5356028728070175,
-          "y": 0.9457217280701754
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:ghorn",
-            "packId": "pack-game-145e694b5d6020df2e7a8a90",
-            "replacedEnemies": [
-              "placement-game-357fe8ca-4b6c7180-cba5138e-a975247f",
-              "placement-game-35fdf3ab-471875db-e11a2fa8-0bdd9b96",
-              "placement-game-7a3d0990-48330d0f-db1c16ba-089ea745",
-              "placement-game-add2b214-407bed63-2f0b9eb7-ff770a01",
-              "placement-game-b8393cc2-464cf539-c803a7bb-386e9920",
-              "placement-game-d6640c09-4ef63f54-3fb976b9-ff3d5ce8",
-              "placement-game-e0f9e2bc-41018dd5-44a5b9a8-9da6ee5d",
-              "placement-game-e9f4117e-491538c1-59e11b96-870a7a50",
-              "placement-game-ee147423-4e228626-b702bc8e-1ff3da48",
-              "placement-game-f41c861f-47fa86ba-734c2a89-d7eca9ff"
-            ],
-            "worldPosition": {
-              "x": -12536.493,
-              "y": -3169.5938,
-              "z": 810.22485
-            },
-            "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
-            "mapPosition": {
-              "x": 0.5356028728070175,
-              "y": 0.9457217280701754
-            }
-          }
-        ]
-      },
+      "ghorn": null,
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-0b6a1c939c15545bb933fb66",
+        "packId": "pack-game-0aa529d3807070974fb3bcf5",
         "replacedEnemies": [
-          "placement-game-1445213f-43c20cec-feb71090-ec828555",
-          "placement-game-32632f89-4bae6e87-569fa4b0-df66fa98",
-          "placement-game-6c132abb-4638003b-b4c375aa-e23d4098",
-          "placement-game-8b6480a7-4b18ada4-381217a7-a3157e79",
-          "placement-game-ad7070cd-42432d56-b24369b5-ac06829e",
-          "placement-game-b4665fc3-4a7fb9ad-94ab50aa-df311ec3",
-          "placement-game-c5d3ae2e-4457eb94-6e2734b1-1f32c3a8"
+          "placement-game-1b7e077b-4b1c9238-051998b4-2fbc0f2a",
+          "placement-game-4bbca5d5-4f7fe593-09d55d81-6d85c7c2",
+          "placement-game-7f55031e-4668338c-8a3b7886-baf041c4",
+          "placement-game-9dbe817b-4acc07c4-4d675799-1f3a8dc2",
+          "placement-game-a3d3acbe-41473101-9a203f9d-0b9ac750",
+          "placement-game-ea9b7110-4c248476-edd7d0be-7a226222"
         ],
-        "worldPosition": {
-          "x": -6567.638,
-          "y": -5595.9937,
-          "z": -389.25494
-        },
         "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
+        "worldPosition": {
+          "x": 14890,
+          "y": -5070,
+          "z": -3180
+        },
         "mapPosition": {
-          "x": 0.5143186631578948,
-          "y": 0.8410049736842105
+          "x": 0.5189326429824561,
+          "y": 0.4645551842105263
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-0b6a1c939c15545bb933fb66",
+            "packId": "pack-game-0aa529d3807070974fb3bcf5",
             "replacedEnemies": [
-              "placement-game-1445213f-43c20cec-feb71090-ec828555",
-              "placement-game-32632f89-4bae6e87-569fa4b0-df66fa98",
-              "placement-game-6c132abb-4638003b-b4c375aa-e23d4098",
-              "placement-game-8b6480a7-4b18ada4-381217a7-a3157e79",
-              "placement-game-ad7070cd-42432d56-b24369b5-ac06829e",
-              "placement-game-b4665fc3-4a7fb9ad-94ab50aa-df311ec3",
-              "placement-game-c5d3ae2e-4457eb94-6e2734b1-1f32c3a8"
+              "placement-game-1b7e077b-4b1c9238-051998b4-2fbc0f2a",
+              "placement-game-4bbca5d5-4f7fe593-09d55d81-6d85c7c2",
+              "placement-game-7f55031e-4668338c-8a3b7886-baf041c4",
+              "placement-game-9dbe817b-4acc07c4-4d675799-1f3a8dc2",
+              "placement-game-a3d3acbe-41473101-9a203f9d-0b9ac750",
+              "placement-game-ea9b7110-4c248476-edd7d0be-7a226222"
             ],
-            "worldPosition": {
-              "x": -6567.638,
-              "y": -5595.9937,
-              "z": -389.25494
-            },
             "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
+            "worldPosition": {
+              "x": 14890,
+              "y": -5070,
+              "z": -3180
+            },
             "mapPosition": {
-              "x": 0.5143186631578948,
-              "y": 0.8410049736842105
+              "x": 0.5189326429824561,
+              "y": 0.4645551842105263
             }
           }
         ]
@@ -883,93 +750,50 @@
     },
     "Level.ID.TreeVillage": {
       "empowered": [
-        "placement-game-075a2420-4f58490f-4bd69db3-b630cded",
-        "placement-game-6f8b10aa-4ce66a80-7eef07a5-7412aed9",
-        "placement-game-a86d9520-4968764f-fbd654aa-17189c57",
-        "placement-game-b205ffab-4ac5484d-9caebb8e-c7991778"
+        "placement-game-3880365b-3ca93c09-92de9c61-5f7a648c",
+        "placement-game-5809399e-b3fc3ce0-80f710e7-fea53e83",
+        "placement-game-e6d14003-a6a3301b-9ea1aff7-6499750d",
+        "placement-game-f2c949ca-fdb73b2d-bef98da6-4e1b171a"
       ],
-      "ghorn": {
-        "placementId": "modifier:ghorn",
-        "packId": "pack-game-3a4ed81b60269a710d682d39",
-        "replacedEnemies": [
-          "placement-game-33c3b0f0-48431f9b-d1a98fba-3660dbb2",
-          "placement-game-39e2abad-4de5c80f-e86e259f-c31c650e",
-          "placement-game-51f15313-4e258f8f-c0a9cb95-5a415ec0",
-          "placement-game-c10ed589-46b0c0ea-587b2089-f29ba33d"
-        ],
-        "worldPosition": {
-          "x": 3989.729,
-          "y": 15537.468,
-          "z": 5288.171
-        },
-        "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
-        "mapPosition": {
-          "x": 0.608001,
-          "y": 0.278942285
-        },
-        "spawns": [
-          {
-            "placementId": "modifier:ghorn",
-            "packId": "pack-game-3a4ed81b60269a710d682d39",
-            "replacedEnemies": [
-              "placement-game-33c3b0f0-48431f9b-d1a98fba-3660dbb2",
-              "placement-game-39e2abad-4de5c80f-e86e259f-c31c650e",
-              "placement-game-51f15313-4e258f8f-c0a9cb95-5a415ec0",
-              "placement-game-c10ed589-46b0c0ea-587b2089-f29ba33d"
-            ],
-            "worldPosition": {
-              "x": 3989.729,
-              "y": 15537.468,
-              "z": 5288.171
-            },
-            "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
-            "mapPosition": {
-              "x": 0.608001,
-              "y": 0.278942285
-            }
-          }
-        ]
-      },
+      "ghorn": null,
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-1eafd06ff4d418ee790af355",
+        "packId": "pack-game-a032316f99932726657f9f1b",
         "replacedEnemies": [
-          "placement-game-06f58343-4f9f6757-d50a568e-59f590a3",
-          "placement-game-228029b9-414d7925-1fa682b0-9be78cac",
-          "placement-game-48a7b3b1-487fe7ee-f7fb1e89-63ef5433",
-          "placement-game-5a8bd74e-4ed7f482-0aa982b1-7e56f765",
-          "placement-game-c57f0c6a-49ef09e2-94210eb1-85350434"
+          "placement-game-5cd65660-b88f384b-82afad08-25af99c8",
+          "placement-game-7ab5700b-00a438c0-90bfe9c7-bdd1d873",
+          "placement-game-9245a531-f12f3fd8-9338b20f-00572257",
+          "placement-game-f184efca-540e3a4e-8d0d906b-03d0e36b"
         ],
-        "worldPosition": {
-          "x": 5848.3926,
-          "y": 3918.0408,
-          "z": 7381.733
-        },
         "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
+        "worldPosition": {
+          "x": -5061.6626,
+          "y": 10304.354,
+          "z": 5167.0654
+        },
         "mapPosition": {
-          "x": 0.46275816000000003,
-          "y": 0.23247569499999998
+          "x": 0.542587075,
+          "y": 0.505227075
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-1eafd06ff4d418ee790af355",
+            "packId": "pack-game-a032316f99932726657f9f1b",
             "replacedEnemies": [
-              "placement-game-06f58343-4f9f6757-d50a568e-59f590a3",
-              "placement-game-228029b9-414d7925-1fa682b0-9be78cac",
-              "placement-game-48a7b3b1-487fe7ee-f7fb1e89-63ef5433",
-              "placement-game-5a8bd74e-4ed7f482-0aa982b1-7e56f765",
-              "placement-game-c57f0c6a-49ef09e2-94210eb1-85350434"
+              "placement-game-5cd65660-b88f384b-82afad08-25af99c8",
+              "placement-game-7ab5700b-00a438c0-90bfe9c7-bdd1d873",
+              "placement-game-9245a531-f12f3fd8-9338b20f-00572257",
+              "placement-game-f184efca-540e3a4e-8d0d906b-03d0e36b"
             ],
-            "worldPosition": {
-              "x": 5848.3926,
-              "y": 3918.0408,
-              "z": 7381.733
-            },
             "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
+            "worldPosition": {
+              "x": -5061.6626,
+              "y": 10304.354,
+              "z": 5167.0654
+            },
             "mapPosition": {
-              "x": 0.46275816000000003,
-              "y": 0.23247569499999998
+              "x": 0.542587075,
+              "y": 0.505227075
             }
           }
         ]
@@ -977,115 +801,170 @@
     },
     "Level.ID.UrrakMarkets": {
       "empowered": [
-        "placement-game-06709e6c-4f2adec8-5b44dc9c-2fcbfa2c",
-        "placement-game-4f681b43-49ea4491-f35cb893-c4a54be4",
-        "placement-game-5af14cad-d5e43fb2-91d4ed1f-e3989780",
-        "placement-game-9aceeb34-411877af-0ee8d297-15596b5a"
+        "placement-game-07fe3b4d-406782de-8a7e0bb7-0c66ff3d",
+        "placement-game-452b854d-45f90670-12520fa9-807695b2",
+        "placement-game-a682815c-4d4ecaea-0693c181-890e5975",
+        "placement-game-ae7807a2-4fb8b4d9-c9143795-0b0bf55e"
+      ],
+      "ghorn": null,
+      "witch": {
+        "placementId": "modifier:witch",
+        "packId": "pack-game-f414faf3a9874cfbdfec5f66",
+        "replacedEnemies": [
+          "placement-game-1560dea0-4989dddc-c3ad5b89-20920aec",
+          "placement-game-62d583a6-4efe8eac-ed70068c-64c5b81d",
+          "placement-game-82091d68-47c954b5-13aad8b4-a7e16c1a",
+          "placement-game-a63caaf1-42e1da6f-c150668f-8e51e388",
+          "placement-game-bd8125ba-4e1227a3-7e752dbb-63ece8ba",
+          "placement-game-cb0fca70-42032eb5-047423aa-7b87602e"
+        ],
+        "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
+        "worldPosition": {
+          "x": 7010,
+          "y": -11670,
+          "z": 1917.1642
+        },
+        "mapPosition": {
+          "x": 0.3593010018181818,
+          "y": 0.4070131954545455
+        },
+        "spawns": [
+          {
+            "placementId": "modifier:witch",
+            "packId": "pack-game-f414faf3a9874cfbdfec5f66",
+            "replacedEnemies": [
+              "placement-game-1560dea0-4989dddc-c3ad5b89-20920aec",
+              "placement-game-62d583a6-4efe8eac-ed70068c-64c5b81d",
+              "placement-game-82091d68-47c954b5-13aad8b4-a7e16c1a",
+              "placement-game-a63caaf1-42e1da6f-c150668f-8e51e388",
+              "placement-game-bd8125ba-4e1227a3-7e752dbb-63ece8ba",
+              "placement-game-cb0fca70-42032eb5-047423aa-7b87602e"
+            ],
+            "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
+            "worldPosition": {
+              "x": 7010,
+              "y": -11670,
+              "z": 1917.1642
+            },
+            "mapPosition": {
+              "x": 0.3593010018181818,
+              "y": 0.4070131954545455
+            }
+          }
+        ]
+      }
+    },
+    "Level.ID.VikingVillageAttack": {
+      "empowered": [
+        "placement-game-55321902-0b93333f-b3057264-3cb5b41d",
+        "placement-game-7c39aec0-43e4dd25-2542d2a6-7a85efd0",
+        "placement-game-f19094b8-4fef9ace-0a59baa1-b9c57ee7",
+        "placement-game-f40b1fac-b90c3626-b05e184f-0e037734"
       ],
       "ghorn": {
         "placementId": "modifier:ghorn",
-        "packId": "pack-game-5ecc4353cfb5c3c28a32a979",
+        "packId": "pack-game-229a85cb7168d1ca25da2287",
         "replacedEnemies": [
-          "placement-c0ba044644966607b24a31497cbf56e0a71c045bfbc8e16ba7a428fbd1bed9d5",
-          "placement-game-173e2c0e-4a7cec33-f180b1a8-3f6e09b2",
-          "placement-game-4b0034c4-26533132-94b3c342-ee576347",
-          "placement-game-7439c81a-a3b93429-99e94b7d-a4e07333",
-          "placement-game-b26c8871-1f10379f-accb0e01-f0af479f",
-          "placement-game-c798f2a8-4ef140a3-48a5df82-3778c5b1",
-          "placement-game-da523b36-97b73fe4-9dd1d4ec-f4afca3a",
-          "placement-game-e4e1e13a-703b3888-929272fd-a580889b",
-          "placement-game-e83cb4e3-4403632d-ac7d5bb5-3ea9dd71"
+          "placement-game-28680677-95783900-918bdba2-bf7ff310",
+          "placement-game-8d74f390-d5d7394a-8e8820b9-7dad6717",
+          "placement-game-8d7b7cfd-7d3b3b00-b42558e0-3713e43e",
+          "placement-game-b1d21a5a-51563dbf-9785eb87-095d8894",
+          "placement-game-d7a9c778-9e443992-94d276a1-1f833d75"
         ],
+        "mapImageId": "Level.ID.VikingVillageAttack:T_VikingVillage_Lower",
         "worldPosition": {
-          "x": 18444.422,
-          "y": 43.82014,
-          "z": 2828.8435
+          "x": -9809.359,
+          "y": 9133.458,
+          "z": 1029.6602
         },
-        "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
         "mapPosition": {
-          "x": 0.49241259431818185,
-          "y": 0.14713996818181824
+          "x": 0.6262062072717256,
+          "y": 0.22850216144167443
         },
         "spawns": [
           {
             "placementId": "modifier:ghorn",
-            "packId": "pack-game-5ecc4353cfb5c3c28a32a979",
+            "packId": "pack-game-229a85cb7168d1ca25da2287",
             "replacedEnemies": [
-              "placement-c0ba044644966607b24a31497cbf56e0a71c045bfbc8e16ba7a428fbd1bed9d5",
-              "placement-game-173e2c0e-4a7cec33-f180b1a8-3f6e09b2",
-              "placement-game-4b0034c4-26533132-94b3c342-ee576347",
-              "placement-game-7439c81a-a3b93429-99e94b7d-a4e07333",
-              "placement-game-b26c8871-1f10379f-accb0e01-f0af479f",
-              "placement-game-c798f2a8-4ef140a3-48a5df82-3778c5b1",
-              "placement-game-da523b36-97b73fe4-9dd1d4ec-f4afca3a",
-              "placement-game-e4e1e13a-703b3888-929272fd-a580889b",
-              "placement-game-e83cb4e3-4403632d-ac7d5bb5-3ea9dd71"
+              "placement-game-28680677-95783900-918bdba2-bf7ff310",
+              "placement-game-8d74f390-d5d7394a-8e8820b9-7dad6717",
+              "placement-game-8d7b7cfd-7d3b3b00-b42558e0-3713e43e",
+              "placement-game-b1d21a5a-51563dbf-9785eb87-095d8894",
+              "placement-game-d7a9c778-9e443992-94d276a1-1f833d75"
             ],
+            "mapImageId": "Level.ID.VikingVillageAttack:T_VikingVillage_Lower",
             "worldPosition": {
-              "x": 18444.422,
-              "y": 43.82014,
-              "z": 2828.8435
+              "x": -9809.359,
+              "y": 9133.458,
+              "z": 1029.6602
             },
-            "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
             "mapPosition": {
-              "x": 0.49241259431818185,
-              "y": 0.14713996818181824
+              "x": 0.6262062072717256,
+              "y": 0.22850216144167443
             }
           }
         ]
       },
       "witch": {
         "placementId": "modifier:witch",
-        "packId": "pack-game-5703a1b7a0177819f9e2a655",
+        "packId": "pack-game-da3785bfd897bee7496d1ed0",
         "replacedEnemies": [
-          "placement-game-005fdb06-408b46ca-ec940fad-c19250fa",
-          "placement-game-05596712-4574c862-8b9869ba-64903a4e",
-          "placement-game-2578c511-2bc93767-9963d9cf-14afc3f7",
-          "placement-game-796a6de9-405f8cf1-ab99b2b0-9ed88d18",
-          "placement-game-7c2121c3-c34e3ca7-b64ac548-52a79037",
-          "placement-game-942a9015-4886a8e4-f5a0198a-7fb16897",
-          "placement-game-bc37781e-4f2c7558-0e2ea6a6-12218481",
-          "placement-game-c7d143d1-e54337fc-a48f7b5f-0e7cfbb9",
-          "placement-game-d0d657ef-b14e35ff-ad7f3e5e-eec83a47",
-          "placement-game-e1d10c20-42742118-22e082b8-f8d6eba1",
-          "placement-game-f9e8c25a-62a730a9-9878ec69-08b38c2f"
+          "placement-game-0e18c639-7388334d-bdab7625-a974ea65",
+          "placement-game-0e60ef58-ed7839bb-99724322-ef352eeb",
+          "placement-game-1a107496-4196e3d0-4286f681-cf71c882",
+          "placement-game-372252e2-46c49f30-aa5bedb1-88a6feb2",
+          "placement-game-50f8b51e-aa7e3a29-be3bfdbb-747446e0",
+          "placement-game-666d5217-46078789-edb2ffa5-1b9d3614",
+          "placement-game-74e3f814-4afb8500-ef667ebc-8bcb5fcc",
+          "placement-game-7e27c2be-48e7656b-ea53b6af-321048fd",
+          "placement-game-7efb6d2c-4db2ef8a-c5ec92bf-9e5895de",
+          "placement-game-85305f5e-024d3cd1-9527a67a-404ef334",
+          "placement-game-87b2d8d3-98af3402-aec35026-6ae1a096",
+          "placement-game-880a438c-458f9f4b-762783a6-7e1738c6",
+          "placement-game-8993f20d-f3de3bcb-9d2c5906-ee53cf30",
+          "placement-game-b2b20350-4c8ddc3b-e69dcba1-c7e2cee6",
+          "placement-game-defb4169-cc463f4d-92e6849d-cd8b3bfc"
         ],
+        "mapImageId": "Level.ID.VikingVillageAttack:T_VikingVillage_Lower",
         "worldPosition": {
-          "x": 620.07184,
-          "y": -3463.79,
-          "z": 100.75128
+          "x": -17009.69,
+          "y": 8223.756,
+          "z": -200.01953
         },
-        "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
         "mapPosition": {
-          "x": 0.4525533881818182,
-          "y": 0.5522388354545454
+          "x": 0.6123593873521559,
+          "y": 0.44769852842403857
         },
         "spawns": [
           {
             "placementId": "modifier:witch",
-            "packId": "pack-game-5703a1b7a0177819f9e2a655",
+            "packId": "pack-game-da3785bfd897bee7496d1ed0",
             "replacedEnemies": [
-              "placement-game-005fdb06-408b46ca-ec940fad-c19250fa",
-              "placement-game-05596712-4574c862-8b9869ba-64903a4e",
-              "placement-game-2578c511-2bc93767-9963d9cf-14afc3f7",
-              "placement-game-796a6de9-405f8cf1-ab99b2b0-9ed88d18",
-              "placement-game-7c2121c3-c34e3ca7-b64ac548-52a79037",
-              "placement-game-942a9015-4886a8e4-f5a0198a-7fb16897",
-              "placement-game-bc37781e-4f2c7558-0e2ea6a6-12218481",
-              "placement-game-c7d143d1-e54337fc-a48f7b5f-0e7cfbb9",
-              "placement-game-d0d657ef-b14e35ff-ad7f3e5e-eec83a47",
-              "placement-game-e1d10c20-42742118-22e082b8-f8d6eba1",
-              "placement-game-f9e8c25a-62a730a9-9878ec69-08b38c2f"
+              "placement-game-0e18c639-7388334d-bdab7625-a974ea65",
+              "placement-game-0e60ef58-ed7839bb-99724322-ef352eeb",
+              "placement-game-1a107496-4196e3d0-4286f681-cf71c882",
+              "placement-game-372252e2-46c49f30-aa5bedb1-88a6feb2",
+              "placement-game-50f8b51e-aa7e3a29-be3bfdbb-747446e0",
+              "placement-game-666d5217-46078789-edb2ffa5-1b9d3614",
+              "placement-game-74e3f814-4afb8500-ef667ebc-8bcb5fcc",
+              "placement-game-7e27c2be-48e7656b-ea53b6af-321048fd",
+              "placement-game-7efb6d2c-4db2ef8a-c5ec92bf-9e5895de",
+              "placement-game-85305f5e-024d3cd1-9527a67a-404ef334",
+              "placement-game-87b2d8d3-98af3402-aec35026-6ae1a096",
+              "placement-game-880a438c-458f9f4b-762783a6-7e1738c6",
+              "placement-game-8993f20d-f3de3bcb-9d2c5906-ee53cf30",
+              "placement-game-b2b20350-4c8ddc3b-e69dcba1-c7e2cee6",
+              "placement-game-defb4169-cc463f4d-92e6849d-cd8b3bfc"
             ],
+            "mapImageId": "Level.ID.VikingVillageAttack:T_VikingVillage_Lower",
             "worldPosition": {
-              "x": 620.07184,
-              "y": -3463.79,
-              "z": 100.75128
+              "x": -17009.69,
+              "y": 8223.756,
+              "z": -200.01953
             },
-            "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
             "mapPosition": {
-              "x": 0.4525533881818182,
-              "y": 0.5522388354545454
+              "x": 0.6123593873521559,
+              "y": 0.44769852842403857
             }
           }
         ]

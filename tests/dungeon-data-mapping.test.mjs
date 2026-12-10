@@ -47,14 +47,15 @@ test('Every game patrol member has a matching projected path',()=>{
     assert.deepEqual(correctDungeon(custom,'fellership'),original);
     assert.deepEqual(correctDungeon(correctDungeon(custom,'fellership'),'custom'),custom);
   }
-  assert.equal(checked,439);
+  assert.equal(checked,371);
 });
 
-test('Current game model has 704 packs and keeps Dormant actors separate',()=>{
-  assert.equal(Object.values(customDungeons).reduce((n,d)=>n+d.packs.length,0),704);
-  assert.equal(Object.values(gameDungeons).reduce((n,d)=>n+d.enemies.length,0),1768);
+test('Current game model includes conditional spawns and keeps Dormant actors separate',()=>{
+  assert.equal(Object.values(customDungeons).reduce((n,d)=>n+d.packs.length,0),794);
+  assert.equal(Object.values(gameDungeons).reduce((n,d)=>n+d.enemies.length,0),2176);
+  assert.equal(Object.values(gameDungeons).flatMap(d=>d.enemies.filter(p=>p.illusionOnly)).length,74);
   const dormant=Object.values(gameDungeons).flatMap(d=>d.enemies.filter(p=>p.dormant));
-  assert.equal(dormant.length,31);
+  assert.equal(dormant.length,87);
   for(const d of Object.values(gameDungeons))for(const p of d.enemies.filter(p=>p.dormant))assert.equal(d.enemies.filter(q=>q.packId===p.packId).length,1);
 });
 
@@ -92,7 +93,7 @@ test('Pack references preserve old members after splits, partial selections, and
 });
 
 test('Historical replacement members survive switching data and restoring a collaborative document',async()=>{
-  const d=variants[0].find(d=>d.id==='Level.ID.UrrakMarkets'),custom=variants[1].find(c=>c.id===d.id),r=newRoute(d,d.routeBuildId??'test');
+  const d=variants[0].find(d=>d.id==='Level.ID.ElfMines'),custom=variants[1].find(c=>c.id===d.id),r=newRoute(d,d.routeBuildId??'test');
   const ps=[...Map.groupBy(d.enemies,p=>p.packId).values()].find(ps=>ps.length>=3&&!ps.some(p=>enemies.get(p.id).isBoss));
   r.modifiers.ghorn={active:true,packId:ps[0].packId};r.pulls[0].enemies=['modifier:ghorn'];
   const imported=await decodeRoute(await encodeRoute(r,d),[custom],enemies);

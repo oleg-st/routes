@@ -105,7 +105,11 @@ export function createLiveImport({data,dungeonData,persist,callback,storage=sess
     },
     async fights(url,options){
       if(!token)throw new Error('Connect to Fellowship Logs first.');
-      try{return await loadReportFights(url,{...options,token});}
+      try{
+        const report=await loadReportFights(url,{...options,token});
+        for(const fight of report.fights)fight.dungeonId=data.dungeons.find(d=>d.name===fight.name)?.id;
+        return report;
+      }
       catch(error){if(error.status===401)token=null;throw error;}
     },
     async load(url,options){

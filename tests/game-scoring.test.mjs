@@ -40,28 +40,31 @@ test('Emissary deaths do not feed orbs, while ordinary kill score is retained',(
  r.pulls[0].enemies=['s','m'];const score=scorePull(r.pulls[0],d,catalog,r);
  assert.equal(score.score,4);assert.equal(score.orbScore,3);
 });
-test('New health curve is sampled by level, including its sparse zero tail',()=>{
+test('Activity scaling samples the raw difficulty and uses one beyond the valid curve',()=>{
  assert.equal(rules.modifierDifficultyCap,62);
- assert.equal(difficultyHealthScale(0),1);assert.equal(difficultyHealthScale(21),32.5);assert.equal(difficultyHealthScale(52),351.49);
+ assert.equal(difficultyHealthScale(0),1);assert.equal(difficultyHealthScale(1),2.6);
+ assert.equal(difficultyHealthScale(14),59.218353);assert.equal(difficultyHealthScale(19),78.9237);
+ assert.equal(difficultyHealthScale(27),124.97096);assert.equal(difficultyHealthScale(50),468.45087);
  assert.equal(rules.difficultyHealthScales.length,151);
- for(const difficulty of [53,62,100,150,151,999])assert.equal(difficultyHealthScale(difficulty),0);
- assert.equal(enemyHealth({baseHealth:100},{empowered:true,difficulty:21}),6500);
+ for(const difficulty of [-1,51,53,62,100,150,151,999])assert.equal(difficultyHealthScale(difficulty),1);
+ assert.equal(enemyHealth({baseHealth:100},{empowered:true,difficulty:1}),520);
  assert.equal(enemyHealth({baseHealth:null}),null);assert.throws(()=>difficultyHealthScale(1.5),/integer/);
 });
 
 
 test('Stone Skin and Empowered add base HP independently; Ultimatum scales ordinary HP',()=>{
  const e={baseHealth:100},near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
- near(enemyHealth(e,{difficulty:21,stoneskin:true}),3250*1.3+1);
- near(enemyHealth(e,{difficulty:52,stoneskin:true}),35149*1.3+1);
- near(enemyHealth(e,{difficulty:52,empowered:true,stoneskin:true}),35149*2.3+1);
- near(enemyHealth(e,{difficulty:52,ultimatum:true}),35149*1.1);
+ near(enemyHealth(e,{difficulty:1,stoneskin:true}),260*1.3+1);
+ near(enemyHealth(e,{difficulty:50,stoneskin:true}),46845.087*1.3+1);
+ near(enemyHealth(e,{difficulty:50,empowered:true,stoneskin:true}),46845.087*2.3+1);
+ near(enemyHealth(e,{difficulty:50,ultimatum:true}),46845.087*1.1);
+ near(enemyHealth(e,{difficulty:50,illusion:true,stoneskin:true}),46845.087*.8+1);
  assert.equal(enemyHealth({baseHealth:null},{stoneskin:true}),null);
 });
 test('Efficiency uses the same capped-health formula when difficulty is supplied',()=>{
  const enemy={baseHealth:100,dungeonScore:1},d={requiredScore:10,enemies:[{id:'a',placementId:'a',packId:'p'}]},r=newRoute(d,d.routeBuildId??'test');r.modifiers.empowered={active:true,enemies:['a']};
- const result=dungeonPackEfficiencies(d,new Map([['a',enemy]]),r,{difficulty:21});
- assert.equal(result.totalHealth,3250);
+ const result=dungeonPackEfficiencies(d,new Map([['a',enemy]]),r,{difficulty:1});
+ assert.equal(result.totalHealth,260);
  assert.ok(Math.abs(result.values.get('p')-.3/2)<1e-12);
 });
 test('Runtime and published inputs no longer contain historical shadow-reference data',()=>{

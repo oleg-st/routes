@@ -1,9 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classifySummons,suspectLateEncounterNPCs,bossProximityAdds} from '../log-import/summon-evidence.js';
+import {compactRouteEvent} from '../log-import/live-api.js';
+import {mirrorImageEffectID} from '../data/game-summon-rules.js';
 const actors=[{id:1,gameID:133,type:'NPC'},{id:2,gameID:134,type:'NPC'}];
 const row={key:'2:7',actorID:2,instance:7,gameID:134,firstTime:20000,nearest:[]};
 const run=(events,rows=[row],a=actors)=>classifySummons({fightID:5,actors:a,rows,events});
+
+test('Mirror Image requires the copy buff on the exact instance even at an ordinary spawn',()=>{
+  const original={...row,nearest:[{distance:0}]};
+  const copy={...original,key:'2:8',instance:8};
+  const rows=[original,copy];
+  const event=compactRouteEvent({fight:5,type:'applybuff',timestamp:20020,sourceID:1,targetID:2,targetInstance:8,abilityGameID:mirrorImageEffectID});
+  assert.equal(event.positionOnly,true);
+  assert.deepEqual(run([event],rows),[{key:'2:8',classification:'summon',basis:'mirror-image-effect',time:20020}]);
+  for(const change of [{type:'cast',abilityGameID:2391},{abilityGameID:1003376},{type:'removebuff'},
+    {fight:4},{fake:true},{targetInstance:undefined},{targetInstance:0},{targetID:3}]){
+    assert.deepEqual(run([{...event,...change}],rows),[]);
+  }
+  assert.deepEqual(run([event],rows,[actors[0],{...actors[1],type:'Player'}]),[]);
+});
 test('Direct summon identity takes precedence over a boss heuristic',()=>assert.equal(run([{fight:5,type:'summon',timestamp:19900,sourceID:1,targetID:2,targetInstance:7}])[0].basis,'fl-summon-event'));
 test('Brogg Raiders cast classifies new Mancatchers, not every late mob',()=>{
  const e={fight:5,type:'cast',timestamp:19000,sourceID:1,abilityGameID:631};

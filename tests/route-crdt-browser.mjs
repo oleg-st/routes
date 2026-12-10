@@ -9,7 +9,7 @@ const bundle = await build({entryPoints: ['collaboration/route-document.js'], bu
   platform: 'browser', format: 'iife', globalName: 'RouteTogether', target: 'es2022',
   alias: {'loro-crdt': 'loro-crdt/base64'}});
 const dungeons = JSON.parse(fs.readFileSync('data/dungeons.json')), enemies = JSON.parse(fs.readFileSync('data/enemies.json'));
-const dungeon = dungeons.find(d => d.mapImages.length === 1);
+const dungeon = dungeons.find(d => d.id==='Level.ID.UrrakMarkets');
 const server = spawn(process.execPath, ['scripts/server.mjs'], {env: {...process.env, PORT: '0'}, stdio: ['ignore', 'pipe', 'pipe']});
 let browser;
 try {
@@ -40,7 +40,7 @@ try {
   }
   const [a, b, spectator] = pages;
   const initial = await a.evaluate(() => {
-    window.doc = RouteTogether.createRouteDocument({dungeonId: modelOptions.dungeon.id, name: 'Browser route'}, modelOptions);
+    window.doc = RouteTogether.createRouteDocument({dungeonId: modelOptions.dungeon.id, buildId:modelOptions.dungeon.routeBuildId, name: 'Browser route'}, modelOptions);
     doc.execute({type: 'add-pull', id: 'pull'});
     doc.execute({type: 'add-drawing', id: 'note', kind: 'note', mapId: modelOptions.dungeon.mapImages[0].id, points: [[10, 20]]});
     return pack(doc.exportSnapshot());
@@ -51,12 +51,14 @@ try {
     window.localUpdates = 0; doc.subscribeLocalUpdates(() => localUpdates++);
   }, initial);
   await a.evaluate(() => doc.execute({type: 'edit-text', group: 'drawings', id: 'note', index: 0, deleteCount: 0, text: 'A🧭'}));
+  await a.evaluate(() => doc.execute({type:'set-difficulty',value:9,variant:1}));
   await b.evaluate(() => doc.execute({type: 'edit-text', group: 'drawings', id: 'note', index: 0, deleteCount: 0, text: '\u0411🐉'}));
   const packets = await Promise.all([a, b].map(page => page.evaluate(() => pack(doc.exportUpdate()))));
   for (const page of pages) for (const packet of packets) await page.evaluate(packet => doc.import(unpack(packet)), packet);
   const states = await Promise.all(pages.map(page => page.evaluate(() => ({peerId: doc.peerId, state: doc.canonical(), text: doc.snapshot().drawings[0].text}))));
   assert.equal(new Set(states.map(state => state.peerId)).size, 3);
   assert.equal(new Set(states.map(state => state.state)).size, 1);
+  assert.deepEqual(await spectator.evaluate(()=>[doc.snapshot().difficulty,doc.snapshot().difficultyVariant]),[9,1]);
   assert.ok(states[0].text.includes('A🧭') && states[0].text.includes('\u0411🐉'));
   const blocked = await spectator.evaluate(() => {
     const before = doc.canonical();

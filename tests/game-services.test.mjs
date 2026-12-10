@@ -8,7 +8,7 @@ import {mapCoordinates,mapViews} from '../map-views.js';
 import {newRoute,applyModifierPresets,toggleModifier,effectivePositions,encodeRoute,decodeRoute} from '../route-model.js';
 const read=name=>JSON.parse(fs.readFileSync('data/'+name+'.json'));
 test('Own campfires and every remaining UI texture have game provenance',()=>{
- assert.equal(Object.values(campfires).flat().length,38);
+ assert.equal(Object.values(campfires).flat().length,43);
  const dungeons=read('dungeons');
  for(const [id,list]of Object.entries(campfires))for(const fire of list){
   assert.ok(!Object.hasOwn(fire,'source'));assert.ok(Number.isFinite(fire.worldPosition.z));
@@ -23,6 +23,7 @@ test('Native modifier markers survive sharing and replacements remain independen
  assert.ok(presets.buildId);
  for(const d of dungeons){
   const row=presets.dungeons[d.id];assert.ok(!row.ghorn?.replacedEnemies.some(id=>row.witch?.replacedEnemies.includes(id)));
+  for(const kind of ['ghorn','witch'])assert.equal(Boolean(row[kind]),modifierAvailable(d.id,kind),d.name+' '+kind);
   for(const kind of ['ghorn','witch'])if(row[kind]&&modifierAvailable(d.id,kind)){
    const route=newRoute(d,d.routeBuildId??'test');applyModifierPresets(route,d,presets);toggleModifier(route,kind);
    const copy=await decodeRoute(await encodeRoute(route,d),dungeons,catalog);

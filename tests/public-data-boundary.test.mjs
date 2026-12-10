@@ -9,7 +9,15 @@ test('Public boundary catches leaked exports and internal references',t=>{
   t.after(()=>{assert.ok(root.startsWith(parent+path.sep));fs.rmSync(root,{recursive:true});});
   fs.writeFileSync(root+'/runtime.json','{"name":"Clean"}');assert.equal(verifyPublicData(root),1);
   fs.writeFileSync(root+'/runtime.json','{"source":"/Game/Fixture"}');assert.throws(()=>verifyPublicData(root),/Internal source reference/);
-  fs.writeFileSync(root+'/runtime.json','{}');fs.writeFileSync(root+'/ability-details.json','{}');assert.throws(()=>verifyPublicData(root),/Private dataset/);
+  for(const field of ['sourceSha256','recipeSha256','sourceManifestSha256','sourcePath','gameAsset','artworkSources']){
+    fs.writeFileSync(root+'/runtime.json',JSON.stringify({sources:{tile:{[field]:'unexpected'}}}));
+    assert.throws(()=>verifyPublicData(root),/Unexpected source metadata/);
+  }
+  fs.writeFileSync(root+'/runtime.json','{}');
+  fs.writeFileSync(root+'/full-maps.js','export const fullMaps={map:{sha256:"unexpected"}};');
+  assert.throws(()=>verifyPublicData(root),/Unexpected source metadata/);
+  fs.unlinkSync(root+'/full-maps.js');
+  fs.writeFileSync(root+'/ability-details.json','{}');assert.throws(()=>verifyPublicData(root),/Private dataset/);
 });
 test('Repository runtime datasets contain no private game exports',()=>{
   assert.ok(verifyPublicData('data')>0);

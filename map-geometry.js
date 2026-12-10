@@ -50,13 +50,18 @@ export function separateMarkerCenters(markers,gap=0,overlap=0,{tolerance=.001,ma
             if(neighbors++>=neighborLimit){truncated=true;break nearby;}
             const j=bucket[(k+offset)%bucket.length];if(j<=i)continue;
             const b=placed[j],dx=b.x-a.x,dy=b.y-a.y;
-            // Measure overlap depth against the smaller portrait's diameter.
-            const squared=dx*dx+dy*dy,minimum=a.radius+b.radius+gap-2*Math.min(a.radius,b.radius)*overlap;
+            // Portraits can overlap each other slightly. Fixed map symbols need
+            // their full footprint, so only the movable neighbor yields space.
+            const fixedA=a.maxDisplacement===0,fixedB=b.maxDisplacement===0;
+            if(fixedA&&fixedB)continue;
+            const allowance=fixedA||fixedB?0:2*Math.min(a.radius,b.radius)*overlap;
+            const squared=dx*dx+dy*dy,minimum=a.radius+b.radius+gap-allowance;
             if(squared>=(minimum-tolerance)**2)continue;
             const distance=Math.sqrt(squared);
             const angle=(i*137.508+j*99.492)*Math.PI/180;
-            const ux=distance?dx/distance:Math.cos(angle),uy=distance?dy/distance:Math.sin(angle),shift=(minimum-distance)/2;
-            const da=move(a,-ux*shift,-uy*shift),db=move(b,ux*shift,uy*shift);
+            const ux=distance?dx/distance:Math.cos(angle),uy=distance?dy/distance:Math.sin(angle);
+            const shift=(minimum-distance)/(fixedA||fixedB?1:2);
+            const da=!fixedA&&move(a,-ux*shift,-uy*shift),db=!fixedB&&move(b,ux*shift,uy*shift);
             if(da||db)moved=true;
           }
         }

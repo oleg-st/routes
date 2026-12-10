@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {loadLog,loadReportFights,routeEventFilter,compactRouteEvent} from '../log-import/live-api.js';
-import {fightLabel,fightDifficulty} from '../log-import/fight-label.js';
+import {fightLabel,fightDifficulty,loggedDifficultyChoice} from '../log-import/fight-label.js';
 
 test('Raw Casual difficulty does not invent a legacy league or an Easy/Medium/Hard bucket',()=>{
-  assert.equal(fightDifficulty(1),'Difficulty 1');
+  assert.equal(fightDifficulty(1,'Level.ID.DesertDunes'),'Difficulty 1');
+  assert.equal(loggedDifficultyChoice('Level.ID.DesertDunes',1),undefined);
+  assert.equal(loggedDifficultyChoice('Level.ID.DesertDunes',27).label,'E27');
   assert.equal(fightDifficulty(20),'Difficulty 20');
-  assert.equal(fightDifficulty(21),'Eternal 1');
-  assert.equal(fightDifficulty(52),'Eternal 32');
+  assert.equal(fightDifficulty(20,'Level.ID.ElfMines'),'Eternal 20');
+  assert.equal(fightDifficulty(19,'Level.ID.SandTomb'),'Hard');
+  assert.equal(fightDifficulty(52,'Level.ID.ElfMines'),'Difficulty 52');
   assert.equal(fightDifficulty(undefined),null);
 });
 import {beginAuthorization,consumeCallback,exchangeCode} from '../log-import/oauth.js';
@@ -136,8 +139,8 @@ test('Fight listing loads only summary fields, sorts newest first and defaults t
   await assert.rejects(loadReportFights(url,{token:'x',fetcher:async()=>response({fights:[]})}),/no fights/);
 });
 test('Fight labels include number, outcome, dungeon, displayed league level and run duration',()=>{
-  assert.equal(fightLabel({...fight,id:5,name:'Empyrean Sands',difficultyLevel:75,kill:true,completionTime:631135}),'Empyrean Sands · #5 · Eternal 55 · 10:31');
-  assert.equal(fightLabel({...fight,id:6,name:'Urrak Markets',difficultyLevel:76,kill:false,completionTime:0,startTime:100,endTime:487100}),'Urrak Markets · #6 · Eternal 56 · Wipe · 8:07');
+  assert.equal(fightLabel({...fight,id:5,name:'Empyrean Sands',dungeonId:'Level.ID.DesertDunes',difficultyLevel:27,kill:true,completionTime:631135}),'Empyrean Sands · #5 · Eternal 27 · 10:31');
+  assert.equal(fightLabel({...fight,id:6,name:'Urrak Markets',dungeonId:'Level.ID.UrrakMarkets',difficultyLevel:9,kill:false,completionTime:0,startTime:100,endTime:487100}),'Urrak Markets · #6 · Eternal 9 · Wipe · 8:07');
   assert.match(fightLabel({...fight,inProgress:true,kill:false}),/In progress/);
 });
 test('PKCE binds production redirect and callback scrubs authorization parameters even on failure',async()=>{

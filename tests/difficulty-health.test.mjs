@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {LoroDoc} from 'loro-crdt';
-import {difficultyOptions,applyDifficulty,defaultDifficulty,formatHealth,difficultyHealthModifiers} from '../difficulty.js';
+import {difficultyOptions,applyDifficulty,formatHealth,difficultyHealthModifiers,isIllusionTarget,checkDifficulty} from '../difficulty.js';
 import {newRoute,applyModifierPresets,encodeRoute,decodeRoute,routeHealth,shadowHealth,positionsHealth,placementHealth,enemyHealth,dungeonPackEfficiencies,hasRouteChanges} from '../route-model.js';
 import {difficultyHealthScale} from '../game-scoring.js';
 import {createRouteDocument,restoreRouteDocument} from '../collaboration/route-document.js';
@@ -16,9 +16,32 @@ function fixture(id='Level.ID.ElfMines',match=()=>true){
  return {dungeon,route};
 }
 test('Each dungeon offers its exported Eternal or Pinnacle difficulties',()=>{
- for(const d of dungeons){const options=difficultyOptions(d.id);assert.ok(options.length);assert.equal(new Set(options.map(o=>o.value)).size,options.length);assert.ok(options.every(o=>o.value>20&&o.value<=52));}
- assert.deepEqual(difficultyOptions('Level.ID.ElfMines').slice(0,3).map(c=>c.label),['E2','E5','E8']);
- assert.deepEqual(difficultyOptions('Level.ID.SandTomb').map(c=>[c.label,c.value]),[['Normal',30],['Hard',35],['Nightmare',41]]);
+ for(const d of dungeons){const options=difficultyOptions(d.id);assert.ok(options.length);assert.equal(new Set(options.map(o=>o.value)).size,options.length);assert.ok(options.every(o=>o.value>=1&&o.value<=50));}
+ assert.deepEqual(difficultyOptions('Level.ID.ElfMines').slice(0,3).map(c=>c.label),['E5','E11','E16']);
+ assert.deepEqual(difficultyOptions('Level.ID.SandTomb').map(c=>[c.label,c.value]),[['Normal',14],['Hard',19],['Nightmare',27]]);
+});
+test('Beguiler changes only selected combat HP in the matching variant',()=>{
+ const {dungeon,route}=fixture('Level.ID.UrrakMarkets',c=>c.value===9);
+ const selected=difficultyOptions(dungeon.id).find(c=>c.value===9).illusionPlacements;
+ assert.equal(new Set(selected).size,4);
+ const candidates=dungeon.enemies.filter(p=>p.illusionOnly);
+ assert.equal(candidates.length,12);
+ assert.equal(checkDifficulty(dungeon.id,9,1),9);
+ for(const invalid of [-1,2,0.5,'0',null])assert.throws(()=>checkDifficulty(dungeon.id,9,invalid),/variant/);
+ assert.throws(()=>checkDifficulty(dungeon.id,3,0),/variant/);
+ assert.equal(isIllusionTarget(route,selected[0]),false);
+ route.difficultyVariant=0;applyDifficulty(route);
+ for(const pos of candidates){
+  const enemy=enemies.get(pos.id);
+  const chosen=selected.includes(pos.placementId);
+  assert.equal(isIllusionTarget(route,pos.placementId),chosen);
+  assert.equal(placementHealth(pos,enemy,route),enemyHealth(enemy,{difficulty:9})*(chosen ? 0.5 : 1));
+ }
+ route.pulls[0].enemies=[...selected];
+ assert.ok(routeHealth(route,dungeon,enemies).total>0);
+ route.difficultyVariant=1;applyDifficulty(route);
+ assert.equal(isIllusionTarget(route,selected[0]),false);
+ assert.equal(routeHealth(route,dungeon,enemies).total,0);
 });
 test('Difficulty synchronizes, restores, undoes, and allows manual affix commands',()=>{
  const {route,dungeon}=fixture(),a=createRouteDocument(route,{dungeon,enemies});

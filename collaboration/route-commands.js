@@ -1,11 +1,13 @@
-import {pullColor} from '../route-model.js';
-import {difficultyChoice} from '../difficulty.js';
+import {LoroMap} from 'loro-crdt';
+import {pullColor,packDifficulty,unpackDifficulty} from '../route-model.js';
+import {activeDifficultyModifiers, defaultDifficultyModifiers, manualAffixKinds} from '../difficulty.js';
 import {assertPlayer, invariant, record, string, id, boolean, color, position, ids, uuid,
   rows, order, deleted, visibleIds, existing, newId, targetIndex, insertOrdered, moveOrdered,
-  pointIds, writePoint, writeMembership, MODIFIERS, isDeleted, markDeleted} from './route-schema.js';
+  pointIds, writePoint, writeMembership, MODIFIERS, isDeleted, markDeleted, readAffixOverrides} from './route-schema.js';
 
 const commandFields = {
-  'set-difficulty':['value'],
+  'set-difficulty':['value','variant'],
+  'set-affix': ['kind', 'active'],
   'add-pull': ['id', 'name', 'color', 'note', 'beforeId', 'afterId'],
   'update-pull': ['pullId', 'patch'], 'delete-pull': ['pullId'],
   'move-pull': ['pullId', 'beforeId', 'afterId'], 'assign-mobs': ['pullId', 'mobIds', 'toggle'],
@@ -42,16 +44,25 @@ function textBoundary(text, index) {
   invariant(!(before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF), 'Cannot split a Unicode character.');
 }
 
-function writeDifficultyAffixes(doc, choice) {
-  doc.getMap('meta').set('shadow',choice.modifiers.includes('shadow'));
-  for(const kind of MODIFIERS)doc.getMap('modifiers').ensureMergeableMap(kind).set('active',choice.modifiers.includes(kind));
+function writeDifficultyAffixes(doc, modifiers) {
+  doc.getMap('meta').set('shadow',modifiers.includes('shadow'));
+  for(const kind of MODIFIERS)doc.getMap('modifiers').ensureMergeableMap(kind).set('active',modifiers.includes(kind));
+}
+function currentDifficulty(meta, context) {
+  return {dungeonId:context.dungeonId, ...unpackDifficulty(meta.get('difficulty'))};
+}
+function resetAffixOverrides(meta, active = []) {
+  // Each difficulty selection gets a fresh map. Late edits to the previous
+  // choice cannot change this one. Within a choice, each switch merges independently.
+  const overrides = meta.setContainer('affixOverrides', new LoroMap());
+  for (const kind of manualAffixKinds) if (active.includes(kind)) overrides.set(kind, true);
 }
 function retainAffixes(doc, context) {
   const meta=doc.getMap('meta');
   if(meta.get('manualAffixes')===true)return;
   // Older documents derived affixes from difficulty instead of storing their displayed state.
-  const choice=difficultyChoice(context.dungeonId,meta.get('difficulty'));
-  if(choice)writeDifficultyAffixes(doc,choice);
+  const route=currentDifficulty(meta,context);
+  if(route.difficulty!==undefined)writeDifficultyAffixes(doc,defaultDifficultyModifiers(route));
   meta.set('manualAffixes',true);
 }
 
@@ -62,25 +73,40 @@ function prepare(doc, c, context) {
   record(c, ['type', ...fields]);
   const meta = doc.getMap('meta');
   switch (c.type) {
+    case 'set-affix': {
+      invariant(manualAffixKinds.includes(c.kind), 'Invalid affix.');
+      boolean(c.active);
+      context.modifier(c.kind);
+      const enabled = defaultDifficultyModifiers(currentDifficulty(meta, context)).includes(c.kind);
+      return () => {
+        const overrides = meta.get('affixOverrides') ?? meta.ensureMergeableMap('affixOverrides');
+        if (c.active === enabled) overrides.delete(c.kind);
+        else overrides.set(c.kind, c.active);
+      };
+    }
     case 'set-difficulty': {
       if(c.value===null){
+        invariant(c.variant===undefined,'A variant requires a difficulty.');
+        const active = activeDifficultyModifiers({...currentDifficulty(meta, context), affixOverrides:readAffixOverrides(meta)});
         return ()=>{
           retainAffixes(doc,context);
           meta.delete('difficulty');
+          resetAffixOverrides(meta, active);
         };
       }
-      context.difficulty(c.value);
-      const choice=difficultyChoice(context.dungeonId,c.value);
+      context.difficulty(c.value,c.variant);
+      const modifiers=defaultDifficultyModifiers({dungeonId:context.dungeonId,difficulty:c.value,difficultyVariant:c.variant});
       return ()=>{
-        meta.set('difficulty',c.value);
-        writeDifficultyAffixes(doc,choice);
+        meta.set('difficulty',packDifficulty(c.value,c.variant));
+        resetAffixOverrides(meta);
+        writeDifficultyAffixes(doc,modifiers);
         meta.set('manualAffixes',true);
         const assignments=doc.getMap('assignments'),pulls=visibleIds(doc,'pulls');
         for(const kind of ['ghorn','witch']){
           const targets=doc.getMap('modifiers').get(kind)?.get('replacement')?.replacedEnemies??[];
           for(const spawn of context.modifierSpawns(kind,targets)){
           const assigned=assignments.get(spawn.placementId);
-          if(!choice.modifiers.includes(kind)){
+          if(!modifiers.includes(kind)){
             if(pulls.includes(assigned))for(const mob of spawn.replacedEnemies)if(!pulls.includes(assignments.get(mob)))assignments.set(mob,assigned);
             if(assigned!=null)assignments.set(spawn.placementId,null);
             continue;
@@ -305,7 +331,10 @@ function prepare(doc, c, context) {
       for (const key of doc.getMap('assignments').keys()) doc.getMap('assignments').set(key, null);
       writeMembership(doc.getMap('excluded'), []);
       writeMembership(doc.getMap('priorityTargets'), []);
-      if(meta.get('difficulty')===undefined)meta.set('shadow', false);
+      if(meta.get('difficulty')===undefined){
+        meta.set('shadow', false);
+        resetAffixOverrides(meta);
+      }
       for (const kind of meta.get('difficulty')===undefined?MODIFIERS:[]) {
         const row = doc.getMap('modifiers').ensureMergeableMap(kind); row.set('active', false);
         if (kind === 'empowered') writeMembership(row.ensureMergeableMap('enemies'), []);

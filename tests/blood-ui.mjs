@@ -3,8 +3,9 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
-const dungeon=JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id==='Level.ID.MoorCastle');
-const caster=dungeon.enemies.find(p=>p.id==='mc-bloodcaster');
+const dungeons=JSON.parse(fs.readFileSync('data/dungeons.json'));
+const dungeon=dungeons.find(d=>d.id==='Level.ID.MoorCastle');
+const caster=dungeon?.enemies.find(p=>p.id==='mc-bloodcaster');
 const server=spawn(process.execPath,['scripts/server.mjs'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','pipe'],windowsHide:true});
 let browser;
 try{
@@ -15,6 +16,11 @@ try{
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);await page.locator('#map-loading').waitFor({state:'hidden'});
     assert.equal(await page.locator('[data-blood-tower]').count(),0);
+    if(!dungeon){
+      assert.equal(await page.locator('#dungeon option[value="Level.ID.MoorCastle"]').count(),0);
+      assert.equal(await page.locator('.pull-blood').count(),0);
+      assert.deepEqual(errors,[]);await context.close();continue;
+    }
     await page.locator('#dungeon').selectOption(dungeon.id);
     await page.locator('[data-blood-tower]').first().waitFor({state:'attached'});
     await page.locator('#map-loading').waitFor({state:'hidden'});
@@ -69,7 +75,7 @@ try{
     await page.mouse.move(0,0);await page.screenshot({path:`tmp/blood-map-${index}.png`});
     await page.setViewportSize({width:390,height:900});await page.screenshot({path:`tmp/blood-mobile-${index}.png`});
     await page.setViewportSize({width:1440,height:1000});
-    await page.locator('#dungeon').selectOption('Level.ID.DesertDunes');
+    await page.locator('#dungeon').selectOption(dungeons.find(d=>d.id!==dungeon.id).id);
     await page.waitForFunction(()=>document.querySelectorAll('[data-blood-tower]').length===0);
     assert.equal(await page.locator('.pull-blood').count(),0);
     assert.deepEqual(errors,[]);await context.close();

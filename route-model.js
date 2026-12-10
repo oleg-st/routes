@@ -10,7 +10,10 @@ import {modifierStats} from './data/game-modifier-stats.js';
 import {modifierPositions} from './data/game-modifier-positions.js';
 import {modifierPlacementIds,nativeModifierSpawns} from './data/modifier-spawns.js';
 import {shadowBaseHealth} from './data/game-difficulty.js';
-import {checkDifficulty,difficultyHealthModifiers} from './difficulty.js';
+import {
+  checkDifficulty,difficultyHealthModifiers,isIllusionTarget,activeDifficultyModifiers,
+  populationPositions,manualAffixKinds,normalizeAffixOverrides,setManualAffix,
+} from './difficulty.js';
 import {modifierAvailable,restrictRouteModifiers,polymorphChicken} from './game-scoring.js';
 import {gameKillScore,enemyHealth,orbCount,shadowTarget,shadowOrbsPerLord} from './game-scoring.js';
 export {enemyHealth,orbCount,shadowTarget} from './game-scoring.js';
@@ -60,6 +63,11 @@ export function applyModifierPresets(route,dungeon,presets){
 }
 export function toggleModifier(route,kind){
   if(!modifierAvailable(route.dungeonId,kind))return;
+  if(manualAffixKinds.includes(kind)){
+    setManualAffix(route,kind,!activeDifficultyModifiers(route).includes(kind));
+    return;
+  }
+  if(kind==='shadow'){route.shadow=!route.shadow;return;}
   const mod=route.modifiers[kind];mod.active=!mod.active;
   if(kind!=='empowered'&&mod.active){
     const spawns=nativeModifierSpawns(route.dungeonId,kind,new Set(mod.replacedEnemies??[]));
@@ -70,10 +78,15 @@ export function toggleModifier(route,kind){
     }
   }
 }
-export function clearRoute(route){route.pulls=[];route.drawings=[];route.excluded=[];route.priorityTargets=[];route.shadow=false;route.modifiers=defaultModifiers();}
+export function clearRoute(route){
+  route.pulls=[];route.drawings=[];route.excluded=[];route.priorityTargets=[];
+  route.shadow=false;route.modifiers=defaultModifiers();
+  delete route.affixOverrides;
+}
 export function hasRouteChanges(route,saved){
   const content=r=>JSON.stringify({
-    name:r.name,shadow:r.shadow,difficulty:r.difficulty,
+    name:r.name,shadow:r.shadow,difficulty:r.difficulty,difficultyVariant:r.difficultyVariant,
+    affixOverrides:manualAffixKinds.map(kind=>r.affixOverrides?.[kind]),
     modifiers:['empowered','ghorn','witch'].map(kind=>{const m=r.modifiers?.[kind];return m?.active?{active:true,enemies:m.enemies,packId:m.packId,replacedEnemies:m.replacedEnemies}:{active:false};}),
     pulls:r.pulls.map(p=>({name:p.name,customName:hasCustomPullName(p),color:p.color,enemies:p.enemies,note:p.note||''})),
     markers:(r.markers||[]).map(({mapId,position,color,icon,label})=>({mapId,position,color,icon,label})),
@@ -86,11 +99,16 @@ export function newRoute(dungeon,buildId,name='Route 1'){return {version:2,build
 export const enemyScore=gameKillScore;
 export function replacedIds(route,dungeon){
   const result=new Set();
+  if(!activeDifficultyModifiers(route).includes('illusions')){
+    for(const p of dungeon.enemies)if(p.illusionOnly)result.add(p.placementId);
+  }
   for(const kind of ['ghorn','witch']){const mod=route.modifiers?.[kind];if(!mod?.active)continue;for(const id of replacementMembers(dungeon,mod.packId,mod.replacedEnemies))result.add(id);}
   return result;
 }
 export function effectivePositions(route,dungeon){
-  const hidden=replacedIds(route,dungeon),result=correctDungeon(dungeon).enemies.filter(p=>!hidden.has(p.placementId));
+  const hidden=replacedIds(route,dungeon);
+  const population=populationPositions(correctDungeon(dungeon),activeDifficultyModifiers(route).includes('illusions'));
+  const result=population.filter(p=>!hidden.has(p.placementId));
   for(const kind of ['ghorn','witch']){
     const mod=route.modifiers?.[kind];if(!mod?.active||!mod.packId)continue;
     const members=new Set(replacementMembers(dungeon,mod.packId,mod.replacedEnemies));
@@ -118,10 +136,11 @@ export function placementScore(pos,enemy,route){
 const replacementHealth=Object.fromEntries(Object.entries(modifierStats).map(([kind,stats])=>[kind,stats.baseHealth]));
 export function dungeonPackEfficiencies(dungeon,enemies,route,{difficulty=route.difficulty??0}={}){
   const totals=new Map(),values=new Map(),baselinePacks=new Map();
+  const illusions=activeDifficultyModifiers(route).includes('illusions');
   let totalHealth=0,totalBaseHealth=0,complete=true;
   // Normalize against the original dungeon, so changing one pack never changes
   // the numeric efficiency of untouched packs. Recalculate from dataset HP.
-  for(const pos of correctDungeon(dungeon).enemies){
+  for(const pos of populationPositions(correctDungeon(dungeon),illusions)){
     const enemy=enemies.get(pos.id);
     if(enemy?.isBoss)continue;
     if(enemy?.dungeonScore===0&&enemy.baseHealth==null)continue;
@@ -226,7 +245,12 @@ export function placementHealth(pos,enemy,route,{difficulty=route.difficulty}={}
     // Empowered selection. Integer base HP before scaling matches logged chickens.
     return Math.trunc(enemyHealth({...chicken,baseHealth:Math.ceil(chicken.baseHealth)},{difficulty,...difficultyHealthModifiers(route,chicken.id,{difficulty})}));
   }
-  return enemyHealth(stats,{difficulty,...difficultyHealthModifiers(route,pos.id,{difficulty,isBossMinion:pos.isBossMinion||stats?.isBossMinion}),empowered:!pos.modifier&&!stats?.isBoss&&route.modifiers?.empowered?.active&&route.modifiers.empowered.enemies.includes(pos.placementId)});
+  return enemyHealth(stats,{
+    difficulty,
+    ...difficultyHealthModifiers(route,pos.id,{difficulty,isBossMinion:pos.isBossMinion||stats?.isBossMinion}),
+    illusion:isIllusionTarget(route,pos.placementId,difficulty),
+    empowered:!pos.modifier&&!stats?.isBoss&&route.modifiers?.empowered?.active&&route.modifiers.empowered.enemies.includes(pos.placementId),
+  });
 }
 export function positionsHealth(members,enemies,route){
   if(route.difficulty===undefined)return null;
@@ -265,7 +289,8 @@ export function validateRoute(value,dungeons,enemies){
   const dungeon=dungeons.find(d=>d.id===value.dungeonId);
   if(!dungeon)throw new Error('This dungeon is not available in the current dataset.');
   assertRouteBuild(value,dungeon);
-  if(value.difficulty!==undefined)checkDifficulty(dungeon.id,value.difficulty);
+  if(value.difficulty!==undefined||value.difficultyVariant!==undefined)checkDifficulty(dungeon.id,value.difficulty,value.difficultyVariant);
+  const affixOverrides=normalizeAffixOverrides(dungeon.id,value.affixOverrides);
   if(!Array.isArray(value.pulls)||value.pulls.length>(value.version===3?10000:500))throw new Error('Invalid pull list.');
   const canonical=id=>id;
   const original=new Set(dungeon.enemies.map(e=>e.placementId)),known=new Set([...original,...modifierPlacementIds(dungeon.id)]),seen=new Set(),rawSeen=new Set(),pullIds=new Set();
@@ -333,7 +358,11 @@ export function validateRoute(value,dungeons,enemies){
   if(value.priorityTargets!==undefined&&(!Array.isArray(value.priorityTargets)||!value.priorityTargets.every(id=>known.has(canonical(id)))))throw new Error('Invalid priority targets.');
   const bossIds=new Set(dungeon.enemies.filter(p=>enemies?.get(p.id)?.isBoss).map(p=>p.placementId));
   for(const kind of ['ghorn','witch'])if(enemies?.get(modifierId(kind))?.isBoss)for(const id of modifierPlacementIds(dungeon.id,kind))bossIds.add(id);
-  return restrictRouteModifiers({version:2,id:text(value.id)||uid(),buildId:text(value.buildId),dungeonId:dungeon.id,...(value.difficulty===undefined?{}:{difficulty:value.difficulty}),name:englishDefaultLabel(text(value.name))||'Imported route',shadow:value.shadow===true,modifiers,pulls,drawings,...(markers.length?{markers}:{}),excluded:[...new Set((value.excluded||[]).map(canonical))].filter(id=>!bossIds.has(id)),priorityTargets:[...new Set((value.priorityTargets||[]).map(canonical))]});
+  return restrictRouteModifiers({version:2,id:text(value.id)||uid(),buildId:text(value.buildId),dungeonId:dungeon.id,
+    ...(value.difficulty===undefined?{}:{difficulty:value.difficulty}),
+    ...(value.difficultyVariant===undefined?{}:{difficultyVariant:value.difficultyVariant}),
+    ...(Object.keys(affixOverrides).length?{affixOverrides}:{}),
+    name:englishDefaultLabel(text(value.name))||'Imported route',shadow:value.shadow===true,modifiers,pulls,drawings,...(markers.length?{markers}:{}),excluded:[...new Set((value.excluded||[]).map(canonical))].filter(id=>!bossIds.has(id)),priorityTargets:[...new Set((value.priorityTargets||[]).map(canonical))]});
 }
 
 
@@ -393,10 +422,39 @@ function memberDeltas(values,decode=false){
   });
 }
 
-export async function encodeRoute(route,dungeon){
+// A variant belongs to one level. Store both in a single CRDT value and route slot.
+export function packDifficulty(value,variant){
+  return variant===undefined?value:[value,variant];
+}
+export function unpackDifficulty(value){
+  if(value===undefined)return {};
+  if(!Array.isArray(value))return {difficulty:value};
+  if(value.length!==2||!value.every(Number.isInteger))throw new Error('Invalid difficulty variant.');
+  return {difficulty:value[0],difficultyVariant:value[1]};
+}
+
+// R3–R5 share slot 10. A list in the second position distinguishes manual
+// flags from a numeric variant. Each flag is inherited (null), off (0) or on (1).
+function unpackRouteDifficulty(value){
+  if(!Array.isArray(value)||!Array.isArray(value[1]))return unpackDifficulty(value);
+  const [selection,flags]=tuple(value,2);
+  // Earlier links used a third switch. Validate its value and discard it.
+  if(flags.at(-1)==null||flags.length>3)throw invalid();
+  const affixOverrides={};
+  flags.forEach((state,index)=>{
+    if(state===null)return;
+    if(state!==0&&state!==1)throw invalid();
+    if(index!==2)affixOverrides[manualAffixKinds[index]]=state===1;
+  });
+  return {...unpackDifficulty(selection??undefined),affixOverrides};
+}
+
+export function compactRoutePayload(route,dungeon){
   assertRouteBuild(route,dungeon);
   route=structuredClone(route);
-  const extended=Boolean(route.priorityTargets?.length||route.difficulty!==undefined||route.markers?.length||route.pulls.length>500||route.drawings.length>500||route.pulls.some(p=>p.note?.length>4000)||route.drawings.some(d=>d.icon||d.kind==='line'&&d.points.length>2||d.text?.length>500));
+  const overrides=normalizeAffixOverrides(dungeon.id,route.affixOverrides);
+  const flags=trim(manualAffixKinds.map(kind=>overrides[kind]===undefined?null:Number(overrides[kind])));
+  const extended=Boolean(flags.length||route.priorityTargets?.length||route.difficulty!==undefined||route.difficultyVariant!==undefined||route.markers?.length||route.pulls.length>500||route.drawings.length>500||route.pulls.some(p=>p.note?.length>4000)||route.drawings.some(d=>d.icon||d.kind==='line'&&d.points.length>2||d.text?.length>500));
   if(extended)validateRoute({...route,version:3},[dungeon]); // Reject oversized content; never silently truncate a CRDT view.
   const permanent=routeDictionary(dungeon.id);
   if(!permanent)throw new Error('Unknown route mapping.');
@@ -433,9 +491,17 @@ export async function encodeRoute(route,dungeon){
     optionalList(drawings),optionalList(ids(route.excluded)),optionalList(trim(modifiers)),route.shadow?1:null,
   ]);
   if(extended){while(payload.length<9)payload.push(null);payload.push((route.markers||[]).map(m=>[m.mapId,compactPoint(m.position),colorCode(m.color),m.icon,m.label]));}
-  if(route.difficulty!==undefined)payload.push(route.difficulty);
+  const selection=packDifficulty(route.difficulty,route.difficultyVariant);
+  if(flags.length)payload.push([selection??null,flags]);
+  else if(selection!==undefined)payload.push(selection);
   // Optional slot 11 keeps target annotations separate from scoring and affixes.
   if(route.priorityTargets?.length){while(payload.length<11)payload.push(null);payload.push(ids(route.priorityTargets));}
+  return payload;
+}
+
+export async function encodeRoute(route,dungeon){
+  const payload=compactRoutePayload(route,dungeon);
+  const permanent=routeDictionary(dungeon.id);
   const bytes=new TextEncoder().encode(JSON.stringify(payload));
   if(bytes.length>LIMIT)throw tooLarge();
   let prefix='R3.';
@@ -494,7 +560,8 @@ async function expandRoute(payload,dungeons,extended=false,mapped=false,deltas=f
     }
   });
   return {
-    version:extended?3:2,dungeonId:dungeon.id,buildId,name,shadow:flag(shadow),modifiers,excluded:ids(excluded),priorityTargets:ids(priorityTargets),...(difficulty===undefined||(difficulty===null&&priorityTargets!==undefined)?{}:{difficulty}),
+    version:extended?3:2,dungeonId:dungeon.id,buildId,name,shadow:flag(shadow),modifiers,excluded:ids(excluded),priorityTargets:ids(priorityTargets),
+    ...(difficulty===null&&priorityTargets!==undefined?{}:unpackRouteDifficulty(difficulty)),
     pulls:pulls.map((row,i)=>{
       const [enemies,name,color,note,customName]=tuple(row,5);
       if(!Array.isArray(enemies))throw invalid();

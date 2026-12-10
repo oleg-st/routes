@@ -14,12 +14,14 @@ test('Cithrel does not inherit Noor abilities through their shared attribute cha
 test('NPC ability catalogs exclude reverse references and other NPC namespaces while retaining real shared casts',()=>{
   const abilities=read('abilities'),has=(id,blueprint)=>abilities.some(a=>a.parentId===id&&a.id.split(':').at(-1)===blueprint);
   for(const id of ['nf-bossferalist','nf-druidferalist'])assert.equal(has(id,'GA_PR_BossPirateCaptain_Spin'),false);
-  assert.ok(has('pr-bosspiratecaptain','GA_PR_BossPirateCaptain_Spin'));
+  assert.ok(!abilities.some(a=>a.parentId==='pr-bosspiratecaptain'));
+  assert.ok(has('vv-coldbrineelementalist','GA_VV_ColdbrineElementalist_AoeImmobilize'));
   assert.equal(has('dm-wintergiant','GA_DM_WinterGiantFriendly_BossChannelDamage'),false);
   assert.equal(has('dr-slaughtervine','GA_DR_SlaughtervineArchephyte_AwakenMinions'),false);
   assert.equal(has('st-bossarbiter','GA_ST_BossArbiterIllusion_Circle'),false);
   assert.equal(has('st-bossarbiter','GA_ST_BloodOrb_SharedHealth'),false);
-  for(const id of ['fk-elf-shardling','ic-elf-shardling'])assert.ok(has(id,'GA_FK_Elf_Shardling_DeathExplosion'));
+  assert.ok(has('fk-elf-shardling','GA_FK_Elf_Shardling_DeathExplosion'));
+  assert.ok(!enemies.some(e=>e.id==='ic-elf-shardling'));
   assert.ok(has('dr-cultistsickle-praying','GA_DR_CultistSickle_InitiateRangedAttack'));
   assert.ok(has('st-smallbloodelemental','GA_ST_BigBloodElemental_MeleeAutoAttack'));
 });

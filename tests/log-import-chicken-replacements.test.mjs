@@ -6,6 +6,13 @@ const cast=(timestamp,targetInstance)=>({timestamp,targetID:2,targetInstance});
 const chicken=(firstTime,instance)=>({key:`3:${instance}`,gameID:278,firstTime});
 const keys=result=>Object.fromEntries([...result].map(([key,rs])=>[key,rs.map(r=>r.key).sort()]));
 
+test('All three Polymorph sizes supply replacement positions and ordinary chickens do not',()=>{
+  for(const gameID of [276,277,278]){
+    const rows=[{...chicken(1500,1),gameID},{...chicken(1500,2),gameID:275}];
+    assert.deepEqual(keys(chickenReplacements([cast(1000,1)],rows)),{'2:1':['3:1']});
+  }
+});
+
 test('Overlapping casts retain both possible replacements regardless of sample order',()=>{
   const casts=[cast(1000,1),cast(2000,2)],rows=[chicken(2500,1),chicken(2800,2)];
   const expected={'2:1':['3:1','3:2'],'2:2':['3:1','3:2']};

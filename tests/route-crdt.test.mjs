@@ -2,6 +2,7 @@ const CURRENT_BUILD=JSON.parse(fs.readFileSync(new URL('../data/manifest.json',i
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {LoroDoc} from 'loro-crdt';
 import {createRouteDocument, restoreRouteDocument} from '../collaboration/route-document.js';
 import {migrateRoute} from '../collaboration/route-migration.js';
 import {COMMAND_TYPES} from '../collaboration/route-commands.js';
@@ -9,14 +10,50 @@ import {newRoute, newPull, movePull, validateRoute, scoreRoute, encodeRoute, dec
 import {correctDungeon} from '../data/placement-corrections.js';
 import {mapViews} from '../map-views.js';
 import {numberedAnnotations} from '../marker-symbols.js';
+import {modifierPositions} from '../data/game-modifier-positions.js';
+import {routeDictionary} from '../data/route-dictionary.js';
+import {activeDifficultyModifiers,populationPositions} from '../difficulty.js';
 const read = name => JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
 const dungeons = read('dungeons').map(correctDungeon), enemies = new Map(read('enemies').map(e => [e.id, e]));
 const dungeon = dungeons.find(d => d.id==='Level.ID.UrrakMarkets'), mapId = mapViews(dungeon)[0].id;
 const options = {dungeon, enemies, role: 'player'};
 const mobs = dungeon.enemies.filter(p => !enemies.get(p.id)?.isBoss).slice(0, 8).map(p => p.placementId);
 const boss = dungeon.enemies.find(p => enemies.get(p.id)?.isBoss).placementId;
-test('Both Wraithtide witches retain independent assignments, flags, undo and saved transfers',async t=>{
-  const dungeon=dungeons.find(d=>d.id==='Level.ID.PirateRaid'),presets=read('modifier-placements');
+test('Difficulty and affix variant round-trip together and suppress inactive placements',async t=>{
+  const route=newRoute(dungeon,CURRENT_BUILD);
+  applyModifierPresets(route,dungeon,read('modifier-placements'));
+  const extra=dungeon.enemies.find(p=>p.illusionOnly&&enemies.get(p.id).dungeonScore>0);
+  route.pulls[0].enemies=[extra.placementId];
+  const doc=createRouteDocument(route,options);t.after(()=>doc.dispose());
+  doc.execute({type:'set-difficulty',value:9,variant:0});
+  const initial=doc.snapshot();
+  assert.ok(activeDifficultyModifiers(initial).includes('illusions'));
+  assert.equal(scoreRoute(initial,dungeon,enemies).count,1);
+  assert.equal(populationPositions(dungeon,false).length,159);
+  assert.equal(new Set(populationPositions(dungeon,false).map(p=>p.packId)).size,69);
+  doc.execute({type:'set-difficulty',value:9,variant:1});
+  const saved=doc.snapshot();
+  assert.ok(activeDifficultyModifiers(saved).includes('warpstones'));
+  const totals=scoreRoute(saved,dungeon,enemies);
+  assert.equal(totals.count,0);assert.equal(totals.unknown,0);assert.equal(totals.score,0);
+  assert.throws(()=>doc.execute({type:'set-difficulty',value:9,variant:2}),/variant/);
+  for(const variant of [initial,saved]){
+    const decoded=await decodeRoute(await encodeRoute(variant,dungeon),dungeons,enemies);
+    assert.equal(decoded.difficultyVariant,variant.difficultyVariant);
+    assert.equal(decoded.difficulty,variant.difficulty);
+    assert.deepEqual(activeDifficultyModifiers(decoded),activeDifficultyModifiers(variant));
+  }
+  doc.undo();assert.equal(doc.snapshot().difficultyVariant,0);
+  doc.execute({type:'set-difficulty',value:null});
+  assert.equal(doc.snapshot().difficultyVariant,undefined);
+});
+test('Two witch spawns retain independent assignments, flags, undo and saved transfers',async t=>{
+  const dungeon=dungeons.find(d=>d.id==='Level.ID.DesertDunes'),presets=read('modifier-placements');
+  // Exercise the multi-spawn format even in rotations with one Witch per dungeon.
+  const extra={...presets.dungeons[dungeon.id].witch.spawns[0],placementId:'modifier:witch:2',replacedEnemies:[]};
+  const native=modifierPositions[dungeon.id].witch.spawns,ids=routeDictionary(dungeon.id).placements;
+  native.push(extra);ids.push(extra.placementId);presets.dungeons[dungeon.id].witch.spawns.push(extra);
+  t.after(()=>{native.pop();ids.pop();});
   const route=newRoute(dungeon,dungeon.routeBuildId);applyModifierPresets(route,dungeon,presets);
   const options={dungeon,enemies,role:'player'},doc=createRouteDocument(route,options);t.after(()=>doc.dispose());
   doc.execute({type:'set-modifier',kind:'witch',patch:{active:true}});
@@ -64,6 +101,132 @@ function assertUnchanged(doc, fn, pattern) {
   assert.throws(fn, pattern);
   assert.equal(doc.canonical(), before); assert.deepEqual(doc.version(), version);
 }
+
+test('Manual affixes merge independently and undo keeps the other player’s switches', t => {
+  const a=seed(t), b=peer(t,a);
+  a.execute({type:'set-affix',kind:'illusions',active:true});
+  b.execute({type:'set-affix',kind:'warpstones',active:true});
+  sync(a,b);
+  assert.deepEqual(a.snapshot().affixOverrides,{warpstones:true,illusions:true});
+  assert.deepEqual(activeDifficultyModifiers(a.snapshot()),['warpstones','illusions']);
+  a.undo();sync(a,b);
+  assert.deepEqual(a.snapshot().affixOverrides,{warpstones:true});
+  a.redo();sync(a,b);
+  const restored=peer(t,a,'spectator');
+  assert.deepEqual(restored.snapshot().affixOverrides,{warpstones:true,illusions:true});
+  a.execute({type:'clear-route'});sync(a,b);
+  assert.equal(b.snapshot().affixOverrides,undefined);
+  a.undo();sync(a,b);
+  assert.deepEqual(b.snapshot().affixOverrides,{warpstones:true,illusions:true});
+});
+
+test('Variant defaults store only differences, survive restoration and reset on reselection', async t => {
+  const a=seed(t);
+  a.execute({type:'set-difficulty',value:9,variant:0});
+  a.execute({type:'set-affix',kind:'illusions',active:true});
+  assert.equal(a.snapshot().affixOverrides,undefined);
+  a.executeBatch([{type:'set-affix',kind:'illusions',active:false},{type:'set-affix',kind:'warpstones',active:true}]);
+  const saved=a.snapshot();
+  assert.deepEqual(saved.affixOverrides,{warpstones:true,illusions:false});
+  assert.deepEqual(activeDifficultyModifiers(saved),['warpstones']);
+  const copy=createRouteDocument(saved,options);
+  t.after(()=>copy.dispose());
+  assert.deepEqual(copy.snapshot(),saved);
+  assert.deepEqual(peer(t,a).snapshot(),saved);
+  const decoded=await decodeRoute(await encodeRoute(saved,dungeon),dungeons,enemies);
+  assert.deepEqual(decoded.affixOverrides,saved.affixOverrides);
+  assert.equal(decoded.difficultyVariant,0);
+  a.execute({type:'clear-route'});
+  assert.deepEqual(a.snapshot().affixOverrides,saved.affixOverrides);
+  a.execute({type:'set-difficulty',value:9,variant:1});
+  assert.equal(a.snapshot().affixOverrides,undefined);
+  assert.deepEqual(activeDifficultyModifiers(a.snapshot()),['warpstones']);
+  a.undo();
+  assert.equal(a.snapshot().difficultyVariant,0);
+  assert.deepEqual(a.snapshot().affixOverrides,saved.affixOverrides);
+  a.redo();
+  a.execute({type:'set-affix',kind:'illusions',active:true});
+  a.execute({type:'set-difficulty',value:null});
+  assert.equal(a.snapshot().difficulty,undefined);
+  assert.deepEqual(a.snapshot().affixOverrides,{warpstones:true,illusions:true});
+  const manual=await decodeRoute(await encodeRoute(a.snapshot(),dungeon),dungeons,enemies);
+  assert.equal(manual.difficulty,undefined);
+  assert.deepEqual(manual.affixOverrides,a.snapshot().affixOverrides);
+  a.execute({type:'set-affix',kind:'warpstones',active:false});
+  a.execute({type:'set-affix',kind:'illusions',active:false});
+  assert.equal(a.snapshot().affixOverrides,undefined);
+});
+
+test('Late switches from a previous variant cannot change a new difficulty choice', t => {
+  const a=seed(t);
+  a.execute({type:'set-difficulty',value:9,variant:0});
+  const b=peer(t,a);
+  b.execute({type:'set-affix',kind:'warpstones',active:true});
+  a.execute({type:'set-difficulty',value:3});
+  sync(a,b);
+  assert.equal(a.snapshot().difficulty,3);
+  assert.equal(a.snapshot().difficultyVariant,undefined);
+  assert.equal(a.snapshot().affixOverrides,undefined);
+  assert.deepEqual(activeDifficultyModifiers(a.snapshot()),['stoneskin']);
+});
+
+test('Older documents drop the retired Storm Surge switch and retain other overrides', t => {
+  const initial=seed(t), packet=initial.exportSnapshot(), legacy=new LoroDoc();
+  t.after(()=>legacy.free());
+  legacy.import(packet.bytes);
+  const overrides=legacy.getMap('meta').get('affixOverrides');
+  overrides.set('stormSurge',true);
+  overrides.set('illusions',true);
+  legacy.commit();
+  const restored=restoreRouteDocument({...packet,bytes:legacy.export({mode:'snapshot'})},options);
+  t.after(()=>restored.dispose());
+  assert.deepEqual(restored.snapshot().affixOverrides,{illusions:true});
+  assertUnchanged(restored,()=>restored.execute({type:'set-affix',kind:'stormSurge',active:true}),/affix/i);
+  restored.execute({type:'set-affix',kind:'illusions',active:false});
+  assert.equal(restored.snapshot().affixOverrides,undefined);
+});
+
+test('Earlier snapshots accept independent switches and malformed remote overrides fail atomically', t => {
+  const initial=seed(t);
+  initial.execute({type:'set-difficulty',value:9,variant:1});
+  const packet=initial.exportSnapshot(), legacy=new LoroDoc();
+  t.after(()=>legacy.free());
+  legacy.import(packet.bytes);
+  legacy.getMap('meta').delete('affixOverrides');
+  legacy.getMap('meta').delete('manualAffixes');
+  legacy.commit();
+  const oldPacket={...packet,bytes:legacy.export({mode:'snapshot'})};
+  const a=restoreRouteDocument(oldPacket,options), b=peer(t,a);
+  t.after(()=>a.dispose());
+  assert.equal(a.snapshot().affixOverrides,undefined);
+  assert.deepEqual(activeDifficultyModifiers(a.snapshot()),['warpstones']);
+  a.execute({type:'set-affix',kind:'warpstones',active:false});
+  b.execute({type:'set-affix',kind:'illusions',active:true});
+  sync(a,b);
+  assert.deepEqual(a.snapshot().affixOverrides,{warpstones:false,illusions:true});
+  legacy.getMap('meta').ensureMergeableMap('affixOverrides').set('illusions','false');
+  legacy.commit();
+  const invalid={...packet,bytes:legacy.export({mode:'snapshot'})};
+  assert.throws(()=>restoreRouteDocument(invalid,options),/affix/i);
+  assertUnchanged(initial,()=>initial.import(invalid),/affix/i);
+});
+
+test('Affix commands validate the dungeon, switch name and value before writing', t => {
+  const a=seed(t);
+  assertUnchanged(a,()=>a.execute({type:'set-affix',kind:'stoneskin',active:true}),/affix/i);
+  assertUnchanged(a,()=>a.execute({type:'set-affix',kind:'warpstones',active:1}),/boolean/i);
+  assertUnchanged(a,()=>a.executeBatch([{type:'set-affix',kind:'illusions',active:true},
+    {type:'set-difficulty',value:9,variant:2}]),/variant/i);
+  for (const affixOverrides of [{unknown:false},{illusions:'true'},[],null]) {
+    assert.throws(()=>createRouteDocument({...a.snapshot(),affixOverrides},options),/affix/i);
+  }
+  const pinnacle=dungeons.find(d=>d.id==='Level.ID.SandTomb');
+  const restricted=createRouteDocument({...newRoute(pinnacle,CURRENT_BUILD),affixOverrides:{warpstones:true}},
+    {...options,dungeon:pinnacle});
+  t.after(()=>restricted.dispose());
+  assert.equal(restricted.snapshot().affixOverrides,undefined);
+  assertUnchanged(restricted,()=>restricted.execute({type:'set-affix',kind:'warpstones',active:true}),/unavailable/i);
+});
 
 test('Priority targets persist, merge per mob, undo, clear and leave scoring unchanged', t => {
   const a=seed(t),b=peer(t,a),beforeScore=scoreRoute(a.snapshot(),dungeon,enemies);
@@ -338,7 +501,7 @@ test('Offline edits merge with stale snapshots and late peers restore all entity
 });
 
 test('Concurrent replacement choices have a deterministic non-overlapping visible result', t => {
-  const dungeon = dungeons.find(d=>d.id==='Level.ID.UrrakMarkets'), options={dungeon,enemies,role:'player'};
+  const dungeon = dungeons.find(d=>d.id==='Level.ID.ElfMines'), options={dungeon,enemies,role:'player'};
   const packId = dungeon.enemies.find(p => !enemies.get(p.id)?.isBoss).packId;
   const a = createRouteDocument(newRoute(dungeon,dungeon.routeBuildId??'test'),options), b = restoreRouteDocument(a.exportSnapshot(),options);
   t.after(()=>{a.dispose();b.dispose();});

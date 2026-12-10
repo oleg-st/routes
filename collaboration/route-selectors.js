@@ -1,7 +1,7 @@
-import {pullColor, defaultModifiers} from '../route-model.js';
+import {pullColor, defaultModifiers, unpackDifficulty} from '../route-model.js';
 import {modifierAvailable} from '../game-scoring.js';
-import {applyDifficulty,checkDifficulty} from '../difficulty.js';
-import {visibleIds, rows, pointIds, members, canonical} from './route-schema.js';
+import {applyDifficulty,checkDifficulty,manualAffixKinds,normalizeAffixOverrides,setManualAffix} from '../difficulty.js';
+import {visibleIds, rows, pointIds, members, canonical, readAffixOverrides} from './route-schema.js';
 
 export function selectRoute(doc, identity) {
   const meta = doc.getMap('meta'), colors = doc.getMap('colors');
@@ -44,11 +44,15 @@ export function selectRoute(doc, identity) {
   const availableMob = key => !key.startsWith('modifier:') || Boolean(modifiers[key.split(':')[1]]?.packId);
   for (const pull of pulls) pull.enemies = pull.enemies.filter(availableMob);
   const route={version: 2, id: identity.routeId, buildId: identity.buildId, dungeonId: identity.dungeonId,
-    ...(meta.get('difficulty')===undefined?{}:{difficulty:meta.get('difficulty')}),
+    ...unpackDifficulty(meta.get('difficulty')),
     name: meta.get('name'), shadow: meta.get('shadow') === true && modifierAvailable(identity.dungeonId,'shadow'), modifiers, pulls, drawings: visibleDrawings, markers,
     excluded: members(doc.getMap('excluded')).filter(availableMob),
     priorityTargets: members(doc.getMap('priorityTargets')).filter(availableMob)};
-  if(route.difficulty!==undefined)checkDifficulty(identity.dungeonId,route.difficulty);
+  if(route.difficulty!==undefined)checkDifficulty(identity.dungeonId,route.difficulty,route.difficultyVariant);
+  const overrides = normalizeAffixOverrides(identity.dungeonId, readAffixOverrides(meta));
+  for (const kind of manualAffixKinds) {
+    if (overrides[kind] !== undefined) setManualAffix(route, kind, overrides[kind]);
+  }
   return meta.get('manualAffixes')===true?route:applyDifficulty(route);
 }
 export function canonicalRoute(doc, identity) {

@@ -1,6 +1,20 @@
-// IDs corroborated by Fellowship-overlay's dungeon.rs and dungeon catalogs.
+import {modifierLogIDs} from '../data/game-difficulty.js';
+import {difficultyChoice} from '../difficulty.js';
+
 // FL represents the observed Victory Rush effect 44 as abilityGameID 1000044.
-export const MODIFIER_IDS=Object.freeze({empoweredAffix:12,victoryRush:1000044,shadowlordNPC:274,ghornNPC:280,witchNPC:281});
+export const MODIFIER_IDS=Object.freeze({empoweredAffix:modifierLogIDs.empowered,victoryRush:1000044,shadowlordNPC:274,ghornNPC:280,witchNPC:281});
+export function loggedDifficultyVariant(dungeonId,fight){
+  const variants=difficultyChoice(dungeonId,fight.difficultyLevel)?.variantLogIDs;
+  if(!variants||!fight.modifiers?.length)return;
+  // Only modifiers that distinguish these alternatives identify the variant.
+  const observed=new Set(fight.modifiers);
+  const alternatives=[...new Set(variants.flat())];
+  const matches=variants.flatMap((variant,index)=>{
+    const consistent=alternatives.every(id=>observed.has(id)===variant.includes(id));
+    return consistent?[index]:[];
+  });
+  if(matches.length===1)return matches[0];
+}
 // Empowered placements are fixed. Unknown status is not a normal classification.
 export function createEmpoweredConstraint({active,confirmedInstances=[],empoweredPlacements=[],healthEvidence=[]}){
   const placements=new Set(empoweredPlacements),states=new Map(healthEvidence.filter(r=>typeof r.empoweredCandidate==='boolean').map(r=>[r.key,r.empoweredCandidate]));
@@ -32,7 +46,7 @@ export function modifierEvidence(fight,actors,events){
   }
   const npc=gameID=>({active:seen.has(gameID)?true:null,gameID,observedActorIDs:[...(seen.get(gameID)||[])],
     basis:seen.has(gameID)?'observed-npc':'not-observed-does-not-prove-affix-absent'});
-  return {rawIDs:[...(fight.modifiers||[])],empowered:{active:empoweredActive,basis:'metadata-affix-12',
+  return {rawIDs:[...(fight.modifiers||[])],illusions:fight.modifiers?.includes(modifierLogIDs.illusions)??false,empowered:{active:empoweredActive,basis:'metadata-affix-12',
     confirmedInstances:[...confirmed.values()],note:'No Victory Rush does not mean normal: a Chicken target can disappear before death.'},
     shadowlord:npc(MODIFIER_IDS.shadowlordNPC),ghorn:npc(MODIFIER_IDS.ghornNPC),witch:npc(MODIFIER_IDS.witchNPC)};
 }

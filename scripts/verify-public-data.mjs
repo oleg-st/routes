@@ -12,6 +12,9 @@ export function verifyPublicData(root='data'){
     const text=fs.readFileSync(file,'utf8');
     if(/fellowship[\\/]Content[\\/]|(?<![a-z0-9])\/Game\/|RawDataTables[\\/]|private[\\/](?:game-data|catalog|reports|ability-details)/i.test(text))
       throw Error('Internal source reference in public output: '+file);
+    if(/\b(?:sourceSha256|recipeSha256|sourceManifestSha256|sourcePath|gameAsset|artworkSources)\b["']?\s*:/i.test(text)
+      || (entry.name==='full-maps.js' && /\bsha256\b["']?\s*:/i.test(text)))
+      throw Error('Unexpected source metadata in public output: '+file);
   }
   return files.length;
 }

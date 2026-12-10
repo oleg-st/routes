@@ -47,6 +47,17 @@ test('small overlaps stay in place and deeper overlaps stop at 25% of the smalle
   }
 });
 
+test('Fixed service markers keep their full radius and exact position next to a crowded pack',()=>{
+  const stone={id:'warpstone:1:0',point:[50,45],radius:16,maxDisplacement:0};
+  const pack=Array.from({length:4},(_,i)=>({id:'mob-'+i,point:[43+i,45+i],radius:8,maxDisplacement:40}));
+  const layout=separateMarkerCenters([...pack,stone],0,.25);
+  assert.deepEqual(layout.get(stone.id),stone.point);
+  for(const mob of pack){
+    const [x,y]=layout.get(mob.id);
+    assert.ok(Math.hypot(x-50,y-45)>=stone.radius+mob.radius-.01);
+  }
+});
+
 test('marker radius grows continuously across zoom levels, including the former 1.5 threshold',()=>{
   for(const portraits of [true,false])for(const size of [4,6,12]){
     const base=enemyMarkerRadius(size,1,portraits);

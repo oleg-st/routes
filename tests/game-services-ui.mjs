@@ -14,9 +14,9 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
  await page.goto(origin);await page.locator('#map-loading').waitFor({state:'hidden'});
- await page.locator('#dungeon').selectOption('Level.ID.DesertDunes');
+ await page.locator('#dungeon').selectOption('Level.ID.ElfMines');
  await page.locator('#ghorn img').waitFor({state:'visible'});
- for(const id of ['shadow','empowered','ghorn','witch']){
+ for(const id of ['shadow','empowered','ghorn','witch','warpstones','illusions']){
   const icon=await page.locator('#'+id+' img').boundingBox();
   assert.equal(icon.width,20,id+' toolbar icon width');assert.equal(icon.height,20,id+' toolbar icon height');
  }
@@ -29,7 +29,7 @@ try{
   const start=await page.locator('#map-start [aria-label="Dungeon start"]').boundingBox();
   const map=await page.locator('#map').boundingBox();
   assert.ok(start&&start.x+start.width>map.x&&start.x<map.x+map.width&&start.y+start.height>map.y&&start.y<map.y+map.height,d.name+' visible start');
-  if(['Level.ID.PirateRaid','Level.ID.MythicForest'].includes(d.id)){
+  if(['Level.ID.DemonicRitual','Level.ID.MythicForest'].includes(d.id)){
    fs.mkdirSync('tmp/game-entrances-markers/screenshots',{recursive:true});
    await page.screenshot({path:'tmp/game-entrances-markers/screenshots/'+d.id+'.png'});
   }
@@ -37,6 +37,11 @@ try{
    const row=presets.dungeons[d.id],placed=kind==='shadow'||(kind==='empowered'?row.empowered.length:row[kind]);
    assert.equal(await page.locator('#'+kind).isEnabled(),modifierAvailable(d.id,kind)&&!!placed,d.name+' '+kind+' manual availability');
    if(!modifierAvailable(d.id,kind))assert.match(await page.locator('#'+kind).getAttribute('title'),/Unavailable in this dungeon/);
+  }
+  for(const kind of ['warpstones','illusions']){
+   const button=page.locator('#'+kind),available=modifierAvailable(d.id,kind);
+   assert.equal(await button.isVisible(),available,d.name+' '+kind+' visibility');
+   assert.equal(await button.isEnabled(),available,d.name+' '+kind+' availability');
   }
   if(modifierAvailable(d.id,'shadow')){
    await selectAffix(page,'shadow');assert.equal(await page.locator('#shadow').getAttribute('aria-pressed'),'true');
@@ -48,7 +53,7 @@ try{
    const portrait=page.locator(`[data-placement="modifier:${kind}"] image`);
    assert.equal(await portrait.count(),1,d.name+' '+kind+' game portrait');
    assert.ok(await portrait.evaluate(async e=>{const i=new Image();i.src=e.getAttribute('href');await i.decode();return i.naturalWidth>0;}));
-   if(d.id==='Level.ID.ShipGraveyard'&&kind==='witch'){fs.mkdirSync('tmp/game-services/screenshots',{recursive:true});await page.screenshot({path:'tmp/game-services/screenshots/abyss-witch.png'});}
+   if(d.id==='Level.ID.MythicForest'&&kind==='witch'){fs.mkdirSync('tmp/game-services/screenshots',{recursive:true});await page.screenshot({path:'tmp/game-services/screenshots/grove-witch.png'});}
    await page.locator('#undo').click();
   }
  }

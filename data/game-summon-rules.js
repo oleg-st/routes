@@ -1,5 +1,6 @@
 // Generated runtime data. Bounds include observation grace.
-export const gameSummonBuild="26122410";
+export const mirrorImageEffectID=1003377;
+export const gameSummonBuild="27271866";
 export const gameSummonRules=Object.freeze([
   {
     "id": "brogg-raiders",

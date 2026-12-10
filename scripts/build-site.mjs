@@ -4,7 +4,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {projectRoot, usedImages, publicMapPath} from './image-assets.mjs';
 import {fullMaps, fullMapBuildId} from '../data/full-maps.js';
-import {combinedLayouts} from '../data/combined-layouts.js';
+import {combinedLayouts, combinedBuildId} from '../data/combined-layouts.js';
 import {compactPublicData} from './compact-public-data.mjs';
 import {dataNames} from '../data/runtime-loader.js';
 import {verifyPublicData} from './verify-public-data.mjs';
@@ -37,10 +37,9 @@ for (const file of files) {
 // Keep only calibration needed by Full map; no Referenced view or private URLs.
 // Local background choices never enter the published application module graph.
 fs.writeFileSync(path.join(destination,'local-map-views.js'),"export {mapViews} from './map-views.js';\n");
-const coordinates = Object.fromEntries(Object.entries(fullMaps).map(([id, map]) => {
-  const {name, path, sha256, sourcePath, sourceSha256, ...calibration} = map;
-  return [id, calibration];
-}));
+const selectFields = (row, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]));
+const coordinates = Object.fromEntries(Object.entries(fullMaps).map(([id, map]) =>
+  [id, selectFields(map, ['id', 'width', 'height', 'sources', 'nativeProjection', 'displayRegions'])]));
 fs.writeFileSync(path.join(destination, 'data/full-maps.js'),
   `// Reference coordinates for Full map.\nexport const fullMapBuildId=${JSON.stringify(fullMapBuildId)};\nexport const fullMaps=${JSON.stringify(coordinates)};\n`);
 // Source frames remain for route import/projection, but only the main map is offered.
@@ -51,11 +50,14 @@ for(const dungeon of dungeons)for(const map of dungeon.mapImages){
   delete map.sourcePath;
 }
 fs.writeFileSync(path.join(destination,'data/dungeons.json'),JSON.stringify(dungeons,null,2)+'\n');
-for(const name of ['combined-layouts']){
-  const filename=path.join(destination,`data/${name}.js`);
-  const source=fs.readFileSync(filename,'utf8').replace(/\s*"(?:path|sourcePath)":\s*"(?:private\/)?images\/dungeons\/maps\/[^"\n]+",?/g,'');
-  fs.writeFileSync(filename,source);
-}
+const layouts = Object.fromEntries(Object.entries(combinedLayouts).map(([id, map]) => {
+  const layout = selectFields(map, ['id', 'name', 'kind', 'path', 'width', 'height', 'referenceId', 'placements', 'patrols', 'placementPatrols']);
+  layout.sources = Object.fromEntries(Object.entries(map.sources).map(([layer, tile]) =>
+    [layer, selectFields(tile, ['x', 'y', 'width', 'height'])]));
+  return [id, layout];
+}));
+fs.writeFileSync(path.join(destination, 'data/combined-layouts.js'),
+  `// Full map projections.\nexport const combinedBuildId=${JSON.stringify(combinedBuildId)};\nexport const combinedLayouts=${JSON.stringify(layouts)};\n`);
 const html=fs.readFileSync(path.join(destination,'index.html'),'utf8')
   .replace(/    <div id="floor-panel"[^\n]+\r?\n/,'')
   .replace(/<label id="floor-panel-option">.*?<\/label>/,'');

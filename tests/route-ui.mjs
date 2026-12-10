@@ -1,6 +1,7 @@
 import {difficultyOptions} from '../difficulty.js';
 async function selectAffix(page,kind){const dungeon=await page.locator('#dungeon').inputValue(),current=Number(await page.locator('#difficulty').inputValue()),choice=difficultyOptions(dungeon).find(c=>c.value!==current&&c.modifiers.includes(kind));assert.ok(choice,'Available '+kind+' difficulty');await page.locator('#difficulty').selectOption(String(choice.value));}
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
@@ -64,9 +65,9 @@ try{
     await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);assert.ok(await save.isDisabled());assert.ok(await remove.isVisible());
     await name.fill('Renamed');assert.ok(await save.isEnabled());
     await name.press('Tab');await page.locator('#undo').click();assert.ok(await save.isDisabled());
-    await selectAffix(page,'empowered');
+    await selectAffix(page,'ghorn');
     await page.locator('[data-placement]').first().dispatchEvent('click');
-    assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#ghorn').getAttribute('aria-pressed'),'true');
     assert.ok(await save.isEnabled());await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);
     await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
     assert.ok(await save.isDisabled(),'Saved state remains clean after reload');
@@ -80,13 +81,30 @@ try{
     await page.locator('.sidebar').screenshot({path:'tmp/route-sidebar.png'});
     await page.locator('#clear-route').click();
     assert.equal(await page.locator('#pull-count').textContent(),'0');assert.equal(await page.locator('#drawings > g').count(),0);
-    assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'true');assert.ok(await save.isEnabled());
+    assert.equal(await page.locator('#ghorn').getAttribute('aria-pressed'),'true');assert.ok(await save.isEnabled());
     await page.locator('#undo').click();assert.equal(await page.locator('#pull-count').textContent(),'3');assert.equal(await page.locator('#drawings > g').count(),1);assert.ok(await save.isDisabled());
     await page.locator('#redo').click();await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);assert.ok(await save.isDisabled());
     await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#pull-count').textContent(),'0');assert.ok(await save.isDisabled());
     await page.locator('[data-placement]').first().dispatchEvent('click');assert.equal(await page.locator('#pull-count').textContent(),'1');assert.ok(await save.isEnabled());
     await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);await remove.click();await page.locator('#restore-saved').waitFor();assert.ok(await remove.isHidden());assert.ok(await save.isEnabled());
-    assert.equal(await page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('fellowship-route-together');request.onsuccess=()=>{const db=request.result,tx=db.transaction('bookmarks');tx.objectStore('bookmarks').count().onsuccess=e=>resolve(e.target.result);tx.oncomplete=()=>db.close();};request.onerror=()=>reject(request.error);})),0);
+    const {buildId}=JSON.parse(fs.readFileSync('data/manifest.json'));
+    const bookmarkCount=await page.evaluate(build=>new Promise((resolve,reject)=>{
+      const request=indexedDB.open('fellowship-route-together-'+build);
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains('bookmarks')){
+          db.close();
+          reject(new Error('Missing bookmarks store for build '+build));
+          return;
+        }
+        const count=db.transaction('bookmarks').objectStore('bookmarks').count();
+        count.onsuccess=()=>resolve(count.result);
+        count.onerror=()=>reject(count.error);
+        db.close();
+      };
+    }),buildId);
+    assert.equal(bookmarkCount,0);
     await page.locator('#restore-saved').click();await page.locator('#close-dialog').click();assert.ok(await remove.isVisible());assert.ok(await save.isDisabled());
     await page.locator('#new-route').click();await page.waitForFunction(n=>document.querySelector('#route-name').value==='Route '+n,2);assert.equal(await name.inputValue(),'Route 2');assert.ok(await save.isDisabled());assert.ok(await remove.isHidden());
     await page.locator('#new-route').click();await page.waitForFunction(n=>document.querySelector('#route-name').value==='Route '+n,3);assert.equal(await name.inputValue(),'Route 3');

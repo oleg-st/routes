@@ -4,10 +4,49 @@ import fs from 'node:fs';
 import {newRoute,clearRoute,hasRouteChanges,newPull,renamePull,movePull,assignEnemies,scoreRoute,scorePull,enemyScore,validateRoute,setReplacement,effectivePositions,shadowTarget,shadowTimeline,orbCount,applyModifierPresets,toggleModifier} from '../route-model.js';
 import {pullOutline} from '../map-geometry.js';
 import {modifierAvailable} from '../game-scoring.js';
+import {activeDifficultyModifiers} from '../difficulty.js';
 import {correctDungeon} from '../data/placement-corrections.js';
 const read=n=>JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`,import.meta.url),'utf8'));
 const dungeons=read('dungeons').map(correctDungeon),enemies=new Map(read('enemies').map(e=>[e.id,e]));
 const d=dungeons.find(d=>d.id==='Level.ID.UrrakMarkets'),lost=d.enemies.find(p=>!enemies.get(p.id).isBoss);
+test('Manual affixes survive JSON and clearing removes overrides without changing the selected level',()=>{
+  for(const selection of [{},{difficulty:9,difficultyVariant:0}]){
+    const route=Object.assign(newRoute(d,d.routeBuildId),selection),saved=structuredClone(route);
+    const initial=effectivePositions(route,d).length;
+    for(const kind of ['illusions','warpstones'])toggleModifier(route,kind);
+    assert.deepEqual(route.affixOverrides,{illusions:selection.difficulty===undefined,warpstones:true});
+    assert.ok(hasRouteChanges(route,saved));
+    const copy=validateRoute(JSON.parse(JSON.stringify(route)),dungeons,enemies);
+    assert.deepEqual(copy.affixOverrides,route.affixOverrides);
+    assert.equal(copy.difficultyVariant,selection.difficultyVariant);
+    assert.equal(activeDifficultyModifiers(copy).includes('illusions'),selection.difficulty===undefined);
+    assert.notEqual(effectivePositions(copy,d).length,initial);
+    assert.equal(hasRouteChanges(copy,{...route,affixOverrides:{warpstones:true,illusions:route.affixOverrides.illusions}}),false);
+    for(const kind of ['illusions','warpstones'])toggleModifier(copy,kind);
+    assert.ok(!Object.hasOwn(copy,'affixOverrides'));
+    assert.equal(hasRouteChanges(copy,saved),false);
+    clearRoute(route);
+    assert.ok(!Object.hasOwn(route,'affixOverrides'));
+    assert.equal(route.difficulty,selection.difficulty);
+    assert.equal(route.difficultyVariant,selection.difficultyVariant);
+  }
+});
+
+test('Invalid manual affixes fail validation and unavailable switches are dropped',()=>{
+  const route=newRoute(d,d.routeBuildId);
+  for(const affixOverrides of [null,false,[],1,'illusions',{unknown:true},{illusions:1},{warpstones:'on'},{illusions:null}]){
+    assert.throws(()=>validateRoute({...route,affixOverrides},dungeons,enemies),/Invalid affix/);
+  }
+  assert.ok(!Object.hasOwn(validateRoute({...route,affixOverrides:{}},dungeons,enemies),'affixOverrides'));
+  assert.equal(hasRouteChanges({...route,affixOverrides:{}}),false);
+  const pinnacle=dungeons.find(row=>row.id==='Level.ID.SandTomb');
+  const unavailable=newRoute(pinnacle,pinnacle.routeBuildId);
+  toggleModifier(unavailable,'illusions');
+  assert.ok(!Object.hasOwn(unavailable,'affixOverrides'));
+  unavailable.affixOverrides={warpstones:true,illusions:false};
+  assert.ok(!Object.hasOwn(validateRoute(unavailable,dungeons,enemies),'affixOverrides'));
+});
+
 test('Clearing removes all route content, preserves identity, and reloads with zero pulls',()=>{
   const r=newRoute(d,d.routeBuildId??'test'),id=r.id;r.name='My route';r.shadow=true;
   r.pulls.push(newPull(1));r.pulls[0].enemies=[lost.placementId];r.pulls[0].note='Plan';
@@ -120,7 +159,7 @@ test('Empowered multiplies the game score and never empowers bosses',()=>{
   r.modifiers.empowered.active=false;assert.equal(scoreRoute(r,d,enemies).score,enemyScore(enemies.get(lost.id)));
 });
 test('Both replacements suppress original packs, count once, and restore on disable',()=>{
-  const d=dungeons.find(d=>d.id==='Level.ID.UrrakMarkets');
+  const d=dungeons.find(d=>d.id==='Level.ID.ElfMines');
   const r=newRoute(d,d.routeBuildId??'test');r.pulls.push(newPull(1));
   const packs=[...new Set(d.enemies.filter(p=>!enemies.get(p.id).isBoss).map(p=>p.packId))].slice(0,2);
   const ids=d.enemies.filter(p=>packs.includes(p.packId)).map(p=>p.placementId);
@@ -169,7 +208,8 @@ test('Every automatic modifier target exists and replacements exclude only the m
   for(const dungeon of dungeons){
     const r=newRoute(dungeon,dungeon.routeBuildId??'test'),row=presets.dungeons[dungeon.id];applyModifierPresets(r,dungeon,presets);
     assert.deepEqual(r.modifiers.empowered.enemies,row.empowered);marked+=row.empowered.length;
-    assignEnemies(r,r.pulls[0].id,dungeon.enemies.map(p=>p.placementId));
+    const initial=effectivePositions(r,dungeon);
+    assignEnemies(r,r.pulls[0].id,initial.map(p=>p.placementId));
     const before=scoreRoute(r,dungeon,enemies).score;
     for(const kind of ['ghorn','witch'])if(row[kind]&&modifierAvailable(dungeon.id,kind)){
       replacements++;const ids=row[kind].replacedEnemies;
@@ -177,14 +217,15 @@ test('Every automatic modifier target exists and replacements exclude only the m
       toggleModifier(r,kind);
       const spawns=row[kind].spawns;
       for(const spawn of spawns)assert.equal(r.pulls[0].enemies.includes(spawn.placementId),spawn.replacedEnemies.length>0);
-      const expected=before-ids.reduce((s,id)=>s+enemies.get(dungeon.enemies.find(p=>p.placementId===id).id).dungeonScore,0)+20*spawns.filter(s=>s.replacedEnemies.length).length;
+      const matched=initial.filter(p=>ids.includes(p.placementId));
+      const expected=before-matched.reduce((s,p)=>s+enemyScore(enemies.get(p.id)),0)+20*spawns.filter(s=>s.replacedEnemies.length).length;
       assert.equal(scoreRoute(r,dungeon,enemies).score,expected);
-      assert.equal(effectivePositions(r,dungeon).length,dungeon.enemies.length-ids.length+spawns.length);
+      assert.equal(effectivePositions(r,dungeon).length,initial.length-matched.length+spawns.length);
       const loaded=validateRoute(JSON.parse(JSON.stringify(r)),dungeons,enemies);assert.deepEqual(loaded.modifiers,r.modifiers);
       toggleModifier(r,kind);assert.equal(scoreRoute(r,dungeon,enemies).score,before);
     }
   }
-  assert.equal(marked,46);assert.equal(replacements,17);
+  assert.equal(marked,50);assert.equal(replacements,16);
 });
 
 test('Save state tracks content through saving, undo, clearing, and reload',()=>{

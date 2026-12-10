@@ -36,7 +36,8 @@ test('Pack patrols retain floor breaks and choose a complete visible trail',()=>
   assert.deepEqual(mapPatrols(members,reference),[{packId:'pack',points:[[5,5],[95,95]]}]);
 });
 test('World-only relic positions agree with known map positions on every single-layer dungeon',()=>{
- const single=dungeons.filter(d=>d.mapImages.length===1);assert.equal(single.length,5);
+ const single=dungeons.filter(d=>d.mapImages.length===1);
+ assert.ok(single.length>0);
  for(const d of single){
    const view=mapViews(d)[0];
    for(const p of d.enemies.filter(p=>p.mapPosition)){
@@ -88,11 +89,40 @@ test('Campfires project to their floor and both overviews without leaking across
     }
     if(views[0].sources)assert.deepEqual(mapCampfires(dungeon,views[0]),mapCampfires(dungeon,views[1]));
   }
-  const regath=dungeons.find(d=>d.id.endsWith('MoorCastle'));
-  const chamberFire=campfires[regath.id].find(p=>p.mapImageId.endsWith('Chamber_01'));
-  assert.ok(chamberFire.worldPosition);
-  assert.ok(mapCampfires(regath,regath.mapImages.find(m=>m.id===chamberFire.mapImageId)).some(p=>p.id===chamberFire.id));
-  assert.ok(mapCampfires(regath,mapViews(regath)[0]).some(p=>p.id===chamberFire.id));
+  const secondaryFloors=dungeons.flatMap(dungeon=>campfires[dungeon.id]
+    .filter(fire=>fire.mapImageId!==mapStarts[dungeon.id].mapImageId)
+    .map(fire=>({dungeon,fire})));
+  assert.ok(secondaryFloors.length>0);
+  for(const {dungeon,fire} of secondaryFloors){
+    const layer=dungeon.mapImages.find(m=>m.id===fire.mapImageId);
+    assert.ok(fire.worldPosition);
+    for(const view of [layer,mapViews(dungeon)[0]]){
+      const marker=mapCampfires(dungeon,view).find(p=>p.id===fire.id);
+      assert.deepEqual(marker.point,worldMapCoordinates(fire.worldPosition,fire.mapImageId,view,dungeon));
+    }
+  }
+});
+test('Warpstone pairs project both endpoints onto their own floor and every overview',()=>{
+  const active=dungeons.filter(d=>d.warpstones?.length);
+  assert.ok(active.length>0);
+  for(const dungeon of active){
+    const views=mapViews(dungeon);
+    for(const pair of dungeon.warpstones){
+      assert.equal(pair.length,2,dungeon.name);
+      assert.notDeepEqual(pair[0].worldPosition,pair[1].worldPosition,dungeon.name);
+      for(const stone of pair){
+        assert.ok(dungeon.mapImages.some(m=>m.id===stone.mapImageId),dungeon.name);
+        for(const view of views){
+          const visible=!!view.sources||view.id===stone.mapImageId;
+          assert.equal(onMap(stone,view),visible,dungeon.name);
+          if(!visible)continue;
+          const point=mapCoordinates(stone,view);
+          assert.deepEqual(point,worldMapCoordinates(stone.worldPosition,stone.mapImageId,view,dungeon));
+          assert.ok(point[0]>=0&&point[0]<=view.width&&point[1]>=0&&point[1]<=view.height,dungeon.name);
+        }
+      }
+    }
+  }
 });
 test('Dungeon starts appear only on the entrance layer and full map, within image bounds',()=>{
   assert.equal(mapStartBuildId,read('manifest').buildId);
@@ -126,12 +156,19 @@ test('All active multi-layer dungeons have a full view with every mapped enemy e
     const r=newRoute(d,d.routeBuildId??'test');applyModifierPresets(r,d,presets);
     for(const kind of ['ghorn','witch'])if(r.modifiers[kind].packId){toggleModifier(r,kind,d);for(const p of effectivePositions(r,d).filter(p=>onMap(p,v)))assert.ok(mapCoordinates(p,v).every(Number.isFinite));toggleModifier(r,kind,d);}
   }
-  assert.equal(count,6);
+  assert.ok(count>0);
+  assert.deepEqual(Object.keys(fullMaps).sort(),dungeons.filter(d=>d.mapImages.length>1).map(d=>d.id).sort());
 });
-test('Game Wraithtide captain follows world coordinates rather than a frozen marker override',()=>{
-  const d=dungeons.find(d=>d.id.endsWith('PirateRaid')),p=d.enemies.find(p=>p.id==='pr-bosspiratecaptain');
-  assert.deepEqual(mapCoordinates(p,mapViews(d)[0]),mapCoordinates({...p,placementId:undefined},mapViews(d)[0]));
-  assert.notDeepEqual(mapCoordinates({...p,worldPosition:{...p.worldPosition,y:p.worldPosition.y+1000}},mapViews(d)[0]),mapCoordinates(p,mapViews(d)[0]));
+test('Bosses on combined maps follow their world coordinates independently of marker identity',()=>{
+  for(const dungeon of dungeons.filter(d=>d.mapImages.length>1)){
+    const view=mapViews(dungeon)[0],bosses=dungeon.enemies.filter(p=>enemies.get(p.id)?.isBoss);
+    assert.ok(bosses.length>0,dungeon.name);
+    for(const boss of bosses){
+      const point=mapCoordinates(boss,view);
+      assert.deepEqual(point,mapCoordinates({...boss,placementId:undefined},view));
+      assert.notDeepEqual(mapCoordinates({...boss,worldPosition:{...boss.worldPosition,y:boss.worldPosition.y+1000}},view),point);
+    }
+  }
 });
 test('Combined projects original layers, patrols and modifier members in its chosen frame',()=>{
   for(const d of dungeons.filter(d=>d.mapImages.length>1)){
@@ -140,7 +177,8 @@ test('Combined projects original layers, patrols and modifier members in its cho
     assert.equal(combined.referenceId,d.id);
     assert.deepEqual(new Set(Object.keys(combined.sources)),new Set(d.mapImages.map(m=>m.id)));
     for(const map of d.mapImages){
-      const tile=combined.sources[map.id];assert.equal(tile.path,map.path);
+      const tile=combined.sources[map.id];
+      assert.deepEqual(Object.keys(tile).sort(),['height','width','x','y']);
       assert.ok(Math.abs(tile.width/tile.height-map.width/map.height)<.000001);
       // Source coordinates still project linearly even though artwork is now
       // masked and its decorative borders can fall outside the canvas.

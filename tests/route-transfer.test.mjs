@@ -192,18 +192,18 @@ test('R4 rejects invalid deltas, duplicate members, overflow and oversized decom
   await assert.rejects(decodeRoute(bomb,dungeons,enemies),/too large/);
 });
 
-test('User R4 link shrinks with R5 and preserves every field and member order',async()=>{
+test('A current R4 link shrinks with R5 and preserves every field and member order',async()=>{
   const original=fs.readFileSync(new URL('fixtures/compact-route-current-r4.txt',import.meta.url),'utf8').trim();
-  assert.equal(original.length,461);
+  assert.equal(original.length,343);
   const route=await decodeRoute(original,dungeons,enemies),before=structuredClone(route);
   const dungeon=dungeons.find(d=>d.id===route.dungeonId),encoded=await encodeRoute(route,dungeon);
   assert.match(encoded,/^R5\./);
   assert.equal(encoded,fs.readFileSync(new URL('fixtures/compact-route-current-r5.txt',import.meta.url),'utf8').trim());
-  assert.equal(encoded.length,82,`${original.length} → ${encoded.length} characters`);
+  assert.equal(encoded.length,99,`${original.length} → ${encoded.length} characters`);
   assert.deepEqual(route,before);
   const hash=routeShareHash(encoded);
   assert.equal(hash,'#r5='+encoded.slice(3));
-  assert.equal(('https://olegfellow.dev/'+hash).length,106);
+  assert.equal(('https://olegfellow.dev/'+hash).length,123);
   for(const input of [encoded,'#route='+encoded,'https://olegfellow.dev/#route='+encoded,hash,'https://olegfellow.dev/'+hash,'file:///C:/planner/local.html'+hash]){
     const decoded=await decodeRoute(input,dungeons,enemies);
     assert.deepEqual(content(decoded),content(route));

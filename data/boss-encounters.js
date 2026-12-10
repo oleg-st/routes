@@ -6,7 +6,7 @@ export const stormwatchBoss={
   final:'placement-custom-stormwatch-brogg-final',
 };
 // These encounter actors are never damage targets: Vaerith has a permanent
-// immunity effect, and Akari is a friendly NPC in the inactive Everdawn Grove.
+// immunity effect, and Akari is a friendly NPC in Everdawn Grove.
 export const nonCombatBossIds=new Set(['em-bossvaerith','mf-bossunicorn']);
 export function bossEncounterLabel(placement){
   if(placement.placementId===stormwatchBoss.bridge)return 'Bridge';

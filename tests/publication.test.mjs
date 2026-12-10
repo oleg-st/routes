@@ -18,15 +18,16 @@ test('Published site omits layer controls and private images while preserving sa
   assert.equal(fs.readFileSync('dist/local-map-views.js','utf8'),"export {mapViews} from './map-views.js';\n");
   assert.doesNotMatch(fs.readFileSync('dist/app.js','utf8'),/background-user\.(?:png|avif)|Retouched/);
   assert.ok(!fs.existsSync('dist/images/dungeons/full'));
-  assert.equal(fs.readdirSync('dist/images/dungeons/maps').length,5);
   assert.doesNotMatch(fs.readFileSync('dist/index.html','utf8'), /id="(?:floor-panel|floors|floor-panel-option|show-floor-panel)"/);
-  for(const file of ['combined-layouts.js']){
-    assert.doesNotMatch(fs.readFileSync(`dist/data/${file}`,'utf8'), /private\/|images\/dungeons\/maps\//);
-  }
+  assert.doesNotMatch(fs.readFileSync('dist/data/combined-layouts.js','utf8'), /private\/|images\/dungeons\/maps\/|sha256|artworkSources/i);
   assert.doesNotMatch(fs.readFileSync('dist/data/full-maps.js','utf8'), /private\/|Referenced|images\/dungeons\/full/);
   const published = await import('../dist/map-views.js');
   const publishedRoutes = await import('../dist/route-model.js');
   const dungeons = JSON.parse(fs.readFileSync('data/dungeons.json')).map(correctDungeon);
+  const singleLayerImages=dungeons.filter(d=>d.mapImages.length===1).map(d=>d.mapImages[0].path.split('/').at(-1));
+  assert.deepEqual(fs.readdirSync('dist/images/dungeons/maps').sort(),singleLayerImages.sort());
+  const overviews=dungeons.filter(d=>d.mapImages.length>1).map(d=>mapViews(d)[0].path.split('/').at(-1));
+  assert.deepEqual(fs.readdirSync('dist/images/dungeons/combined').sort(),overviews.sort());
   const publicCorrect=(await import('../dist/data/placement-corrections.js')).correctDungeon;
   const publicDungeons=expandDungeons(JSON.parse(fs.readFileSync('dist/data/dungeons.json'))).map(publicCorrect);
   const sourceAbilities=JSON.parse(fs.readFileSync('data/abilities.json'));
@@ -35,13 +36,13 @@ test('Published site omits layer controls and private images while preserving sa
   const abilityFields=['id','parentId','name','description','castInterruptibility','baseCooldownSeconds','liveStatus'];
   const abilityView=ability=>Object.fromEntries(abilityFields.filter(key=>key in ability).map(key=>[key,ability[key]]));
   const bytes=directory=>fs.readdirSync(directory).reduce((sum,file)=>sum+fs.statSync(`${directory}/${file}`).size,0);
-  // Eleven dungeons include Xul and distinct paths for offset patrol columns.
   assert.ok(bytes('dist/data')<5_000_000,'Published data stays within its 5 MB budget');
   assert.ok(bytes('dist/data')<bytes('data'),'Published data remains smaller than the cleaned authoring layout');
   const enemies = new Map(JSON.parse(fs.readFileSync('data/enemies.json')).map(enemy=>[enemy.id,enemy]));
   for (const dungeon of dungeons) {
     const publicDungeon=publicDungeons.find(d=>d.id===dungeon.id);
     assert.deepEqual(publicDungeon.enemies,dungeon.enemies,'Patrols, IDs and coordinates round-trip exactly');
+    assert.deepEqual(publicDungeon.warpstones,dungeon.warpstones,'Warpstone pairs and their floors round-trip exactly');
     const transferRoute=newRoute(dungeon,dungeon.routeBuildId??'test');transferRoute.pulls[0].enemies=dungeon.enemies.slice(0,5).map(e=>e.placementId);
     const transferred=await publishedRoutes.decodeRoute(await encodeRoute(transferRoute,dungeon),publicDungeons,publicEnemies);
     assert.deepEqual(transferred.pulls[0].enemies,transferRoute.pulls[0].enemies);
@@ -57,6 +58,9 @@ test('Published site omits layer controls and private images while preserving sa
     assert.equal(views.length,1);
     assert.ok(fs.existsSync('dist/'+views[0].path));
     assert.ok(views.every(view => view.name !== 'Referenced' && !view.path.startsWith('private/')));
+    for(const stone of (publicDungeon.warpstones??[]).flat()){
+      assert.deepEqual(published.mapCoordinates(stone,views[0]),mapCoordinates(stone,local[0]));
+    }
     if (dungeon.mapImages.length === 1) continue;
     assert.equal(views[0].name, 'Full map');
     assert.equal(local[1].name, 'Referenced');

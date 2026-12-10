@@ -9,7 +9,7 @@ import {dormantSpawnEvidence} from './dormant-spawn-evidence.js';
 import {reverseApproachEvidence,scoreReverseApproach,compareReverseRank} from './reverse-approach.js';
 import {classifySummons} from './summon-evidence.js';
 import {chickenReplacements} from './chicken-replacements.js';
-import {modifierEvidence,createEmpoweredConstraint} from './modifier-evidence.js';
+import {modifierEvidence,createEmpoweredConstraint,loggedDifficultyVariant} from './modifier-evidence.js';
 import {extractInvisibility,createVisibilityIndex} from './invisibility.js';
 import {extractPortals} from './portals.js';
 import {bossIntervals,outsideBossCombat,deduplicateRelicUsages} from './route-relics.js';
@@ -25,16 +25,22 @@ import {createNeighborApproach} from './neighbor-approach.js';
 import {confirmedDeathSkips} from './death-skips.js';
 import {createDeathSkipAssignment} from './death-skip-assignment.js';
 import {abandonedPullSurvivors} from './pull-survivors.js';
+import {populationPositions} from '../difficulty.js';
 
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,signal,onProgress=()=>{},config=matchingConfig,adaptiveRadius=false,allowPartial=false,neighborRadius=0}){
   if(!log.complete)throw new Error('Incomplete log; no route was created.');
   const {fight,actors,events}=log;
   onProgress('Matching enemies to the selected dungeon data…');await yieldUI();signal?.throwIfAborted();
+  const affixes=modifierEvidence(fight,actors,events);
+  const difficultyVariant=loggedDifficultyVariant(dungeon.id,fight);
+  dungeon={...dungeon,enemies:populationPositions(dungeon,affixes.illusions)};
   const encounters=encounterIdentity(log,dungeon);
   const pullSegments=encounters.pulls??fight.dungeonPulls;
   const {npcRows,trajectories}=analyzeRouteEvents(log,dungeon,catalog,encounters);
-  const affixes=modifierEvidence(fight,actors,events),health=routeHealthEvidence(npcRows);
+  // Half-health Beguilers produce the same 2:1 contrast as Empowered.
+  // Keep direct Victory Rush evidence even when HP alone is ambiguous.
+  const health=affixes.illusions?[]:routeHealthEvidence(npcRows);
   const empoweredCompatible=createEmpoweredConstraint({...affixes.empowered,empoweredPlacements:presets?.empowered??[],healthEvidence:health});
   const removed=new Set(['ghorn','witch'].flatMap(k=>affixes[k].active?presets?.[k]?.replacedEnemies??[]:[]));
   const packs=correctImportPacks([...Map.groupBy(dungeon.enemies,p=>p.packId)].map(([id,all],i)=>{
@@ -382,7 +388,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   }
   drawings.sort((a,b)=>a.afterTime-b.afterTime);
   return {id:`${log.reportCode}-${fight.id}`,live:true,...(partial?{partial}:{}),assumption:[assumption,relicWarning].filter(Boolean).join(' ')||null,...(skippedRelics.length?{skippedRelics}:{}),inferredPlacements,movementHypotheses,...(neighborRadius?{neighborHypotheses}:{}),dungeonData,title:dungeon.name,dungeonID:dungeon.id,reportCode:log.reportCode,fightID:fight.id,
-    difficulty: fight.difficultyLevel,
+    difficulty: fight.difficultyLevel,...(difficultyVariant===undefined?{}:{difficultyVariant}),
     duration:Math.round((fight.endTime-fight.startTime)/1000),groups,variants,drawings,movementTrail:buildMovementTrail(log,trajectories,dungeon),deathSkips,deathSkipEncounters,...(pullSurvivors.length?{pullSurvivors}:{}),shadow:affixes.shadowlord.active===true,empowered:affixes.empowered.active===true,
     replacement:Object.fromEntries(['ghorn','witch'].map(k=>[k,{active:affixes[k].active===true}])),
     note:'Matched from the selected log using current dungeon data. Packs stay in their first pull; repeated attempts are omitted.'+

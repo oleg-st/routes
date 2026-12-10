@@ -20,7 +20,7 @@ try{
   const cat=new Map(read('data/enemies.json').map(e=>[e.id,e]));
   const dungeon=correctDungeon(read('data/dungeons.json').find(d=>d.name==='Empyrean Sands'),'custom');
   const boss=dungeon.enemies.find(p=>cat.get(p.id).isBoss),code='c4nFLaThdAxtVpYv';
-  const fight={id:5,name:dungeon.name,startTime:100,endTime:10000,kill:true,difficultyLevel:75,completionTime:631135,modifiers:[],friendlyPlayers:[1],dungeonPulls:[{id:1,startTime:100,endTime:10000}]};
+  const fight={id:5,name:dungeon.name,startTime:100,endTime:10000,kill:true,difficultyLevel:27,completionTime:631135,modifiers:[11,16],friendlyPlayers:[1],dungeonPulls:[{id:1,startTime:100,endTime:10000}]};
   const actors=[{id:1,type:'Player'},{id:2,type:'NPC',subType:'Boss',gameID:cat.get(boss.id).gameId}];
   const events=[{type:'damage',timestamp:200,fight:5,sourceID:1,targetID:2,targetInstance:1,sourceResources:{x:boss.worldPosition.y,y:boss.worldPosition.x,hitPoints:100,maxHitPoints:100},targetResources:{x:boss.worldPosition.y,y:boss.worldPosition.x,hitPoints:90,maxHitPoints:100}}];
   browser=await chromium.launch({channel:'msedge',headless:true});
@@ -42,9 +42,15 @@ try{
       return route.fulfill({json:{token_type:'Bearer',access_token:'mock-memory-token'}});
     }
     const body=route.request().postDataJSON();requests.push(body);
-    if(body.query.includes('RouteImportFights'))return route.fulfill({json:{data:{reportData:{report:{fights:[fight,{...fight,id:6,name:'Urrak Markets',kill:false,difficultyLevel:76,completionTime:0,startTime:20000,endTime:507100}]}}}}});
+    if(body.query.includes('RouteImportFights')){
+      const second={...fight,id:6,kill:false,difficultyLevel:1,completionTime:0,startTime:20000,endTime:507100};
+      return route.fulfill({json:{data:{reportData:{report:{fights:[fight,second]}}}}});
+    }
     const id=body.variables.fights[0];assert.ok([5,6].includes(id));
-    if(body.query.includes('RouteImportMetadata'))return route.fulfill({json:{data:{reportData:{report:{fights:[{...fight,id}],masterData:{actors}}}}}});
+    if(body.query.includes('RouteImportMetadata')){
+      const selected=id===6?{...fight,id,difficultyLevel:1,modifiers:[]}:{...fight,id};
+      return route.fulfill({json:{data:{reportData:{report:{fights:[selected],masterData:{actors}}}}}});
+    }
     assert.ok(body.variables.filter.includes('applydebuff'));assert.ok(body.variables.filter.includes('1002176'));
     if(hold){notifyHeld();await new Promise(resolve=>release=resolve);}
     await route.fulfill({json:{data:{reportData:{report:{events:{data:events.map(e=>({...e,fight:id})),nextPageTimestamp:null}}}}}}).catch(()=>{});
@@ -52,7 +58,7 @@ try{
   await page.goto(origin+prefix+'?code=mock-code&state=test-state');
   await firstEventsHeld;
   assert.equal(await page.locator('#log-fight').inputValue(),'5','direct links keep the requested fight, even when a newer one exists');
-  assert.equal(await page.locator('#log-fight option:checked').textContent(),'Empyrean Sands · #5 · Eternal 55 · 10:31');
+  assert.equal(await page.locator('#log-fight option:checked').textContent(),'Empyrean Sands · #5 · Eternal 27 · 10:31');
   assert.equal(await page.locator('#log-fight').isVisible(),true);
   assert.equal(await page.locator('#log-fight').isDisabled(),true);
   assert.equal(await page.locator('#log-another').isVisible(),true);
@@ -62,8 +68,8 @@ try{
   await page.waitForFunction(()=>document.querySelector('#route-name')?.value==='Empyrean Sands · #5'&&!document.querySelector('#route-name').disabled);
   assert.equal(page.url(),origin+prefix);assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);
   assert.equal(await page.locator('#pull-count').textContent(),'1');assert.equal(requests.length,3);
-  assert.equal(await page.locator('#difficulty').inputValue(),'75');
-  assert.equal(await page.locator('#difficulty option:checked').textContent(),'E55');
+  assert.equal(await page.locator('#difficulty').inputValue(),'27');
+  assert.equal(await page.locator('#difficulty option:checked').textContent(),'E27');
   assert.ok(await page.locator('#route-health').isVisible());assert.ok(await page.locator('#empowered').isEnabled());
   assert.equal(await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]).includes('mock-memory-token')),false);
   await page.locator('#import-log-button').click();await page.locator('#log-fight').waitFor();
@@ -88,6 +94,8 @@ try{
     await page.waitForFunction(()=>!document.querySelector('#dialog').open);
     assert.equal(requests.length,beforeLast+3,'last-fight links load the list and import automatically');
     assert.deepEqual(requests.at(-1).variables.fights,[6]);
+    assert.equal(await page.locator('#difficulty').inputValue(),'','An ambiguous level 1 must not select Eternal HP');
+    assert.ok(await page.locator('#route-health').isHidden());
     await page.locator('#import-log-button').click();
     assert.equal(await page.locator('#log-fight').inputValue(),'6','reopening preserves the resolved fight');
   }
@@ -95,7 +103,7 @@ try{
   const beforeList=requests.length;await page.locator('#log-load').click();await page.locator('#log-fight').waitFor();
   assert.equal(requests.length,beforeList+1,'listing must not fetch actors or events');
   assert.equal(await page.locator('#log-fight').inputValue(),'6');
-  assert.deepEqual(await page.locator('#log-fight option').allTextContents(),['Urrak Markets · #6 · Eternal 56 · Wipe · 8:07','Empyrean Sands · #5 · Eternal 55 · 10:31']);
+  assert.deepEqual(await page.locator('#log-fight option').allTextContents(),['Empyrean Sands · #6 · Difficulty 1 · Wipe · 8:07','Empyrean Sands · #5 · Eternal 27 · 10:31']);
   assert.equal(await page.getByText(/Dungeon data:/).count(),0);
   await page.screenshot({path:'tmp/log-import-fight-list.png'});
   await page.locator('#log-fight').selectOption('5');await page.locator('#log-load').click();
@@ -164,7 +172,7 @@ try{
   // Relic-only and combined matching/relic problems use the same acceptance gate.
   const xul=correctDungeon(read('data/dungeons.json').find(d=>d.id==='Level.ID.SandTomb'));
   const xulBoss=xul.enemies.find(p=>cat.get(p.id).isBoss);
-  fight.name=xul.name;actors[1].gameID=cat.get(xulBoss.id).gameId;
+  fight.name=xul.name;fight.modifiers=[];actors[1].gameID=cat.get(xulBoss.id).gameId;
   const resources=(x,y)=>({x,y,hitPoints:100,maxHitPoints:100});
   events.splice(0,events.length,
     {fight:5,type:'mapchange',timestamp:100,mapName:''},
@@ -175,6 +183,7 @@ try{
   await page.evaluate(()=>sessionStorage.removeItem('live-test-seeded'));
   await page.goto(origin+prefix+'?code=mock-code&state=test-state');
   await page.locator('#log-continue').waitFor();
+  assert.equal(await page.locator('#log-fight option:checked').textContent(),xul.name+' · #5 · Nightmare · 10:31');
   assert.equal(await page.locator('#dialog').evaluate(d=>d.open),true);
   assert.equal(await page.locator('#route-name').inputValue(),'Empyrean Sands · #5','relic warnings must not replace the current route');
   assert.equal(await page.locator('#log-import-issues li').count(),1);

@@ -4,7 +4,7 @@ import {hasCompatibleAssignment} from './assignment.js';
 // one-to-one pairing in a complete batch; observation order is not spawn order.
 // Incomplete batches cannot establish which target owns the observed chicken.
 export function chickenReplacements(casts,rows){
-  const chickens=rows.filter(r=>[277,278].includes(r.gameID));
+  const chickens=rows.filter(r=>[276,277,278].includes(r.gameID));
   const choices=casts.map(c=>chickens.filter(r=>r.firstTime>=c.timestamp&&r.firstTime<c.timestamp+10000));
   const result=new Map(),visited=new Set();
   for(let start=0;start<casts.length;start++){

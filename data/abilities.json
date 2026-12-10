@@ -36,18 +36,18 @@
     "liveStatus": "live"
   },
   {
-    "id": "fk-elf-shardling:GA_FK_Elf_Shardling_AutoAttack",
-    "parentId": "fk-elf-shardling",
-    "name": "Attack",
+    "id": "GA_BossVikingMystic_RuneMinion_Cast",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Devouring Darkness",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
     "liveStatus": "live"
   },
   {
-    "id": "fk-elf-shardling:GA_FK_Elf_Shardling_DeathExplosion",
-    "parentId": "fk-elf-shardling",
-    "name": "Shardling Explosion",
+    "id": "GA_BossVikingMystic_RuneMinion_OnDeathExplosion",
+    "parentId": "vv-bossvikingmystic",
+    "name": "False Rune Explosion",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -639,6 +639,177 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_DR_BossCultLeader_Beam",
+    "parentId": "dr-bosscultleader",
+    "name": "(CUT) Demonic Infusion",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_ChosenForSacrifice",
+    "parentId": "dr-bosscultleader",
+    "name": "Ez'Rath's Chosen",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_Defile",
+    "parentId": "dr-bosscultleader",
+    "name": "Dark Malice",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_FinaleRotatingCrossAbility",
+    "parentId": "dr-bosscultleader",
+    "name": "Abyssal Nexus",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_Grip",
+    "parentId": "dr-bosscultleader",
+    "name": "Wicked Hook",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_MeleeAutoAttack",
+    "parentId": "dr-bosscultleader",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossCultLeader_ResizingAoeCircles",
+    "parentId": "dr-bosscultleader",
+    "name": "(CUT) Ritual of Flame",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossDemonPlant_MeleeAutoAttack",
+    "parentId": "dr-bossdemonplant",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossDemonPlant_ProjectileSpray",
+    "parentId": "dr-bossdemonplant",
+    "name": "Legion of Vun'Kahr",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossDemonPlant_SpawnVine",
+    "parentId": "dr-bossdemonplant",
+    "name": "Raise Terrorvines",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossDemonPlant_TankSlamAoe",
+    "parentId": "dr-bossdemonplant",
+    "name": "Fangroot Snap",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossDemonPlant_WakeUpAdds",
+    "parentId": "dr-bossdemonplant",
+    "name": "Thornmother’s Slumber",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_AbsorbDamagePulse",
+    "parentId": "dr-bossgatewizard",
+    "name": "Blood Burst",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_FirePillar",
+    "parentId": "dr-bossgatewizard",
+    "name": "Sacrificial Pyre",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_Football",
+    "parentId": "dr-bossgatewizard",
+    "name": "Siphon Blood",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_FootballHitPulse",
+    "parentId": "dr-bossgatewizard",
+    "name": "Blood Burst",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_MeleeAutoAttack",
+    "parentId": "dr-bossgatewizard",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_SafeDangerZones",
+    "parentId": "dr-bossgatewizard",
+    "name": "Pentagram",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_BossGateWizard_TankDot",
+    "parentId": "dr-bossgatewizard",
+    "name": "Hemorrhaging Strike",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_DR_CultistCaster_CastedRangedProjectileDOT",
     "parentId": "dr-cultistcaster",
     "name": "Wither",
@@ -777,6 +948,15 @@
     "id": "GA_DR_Mancatcher_MeleeAutoAttack",
     "parentId": "dr-mancatcher",
     "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_DR_Ritualist_ResizeAoeCirclesWalk",
+    "parentId": "dr-bosscultleader",
+    "name": "(CUT) Sacrificial Offering",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -1287,6 +1467,24 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_FK_Elf_Shardling_AutoAttack",
+    "parentId": "fk-elf-shardling",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_FK_Elf_Shardling_DeathExplosion",
+    "parentId": "fk-elf-shardling",
+    "name": "Shardling Explosion",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_FK_IceGolem_AutoAttack",
     "parentId": "fk-icegolem",
     "name": "Attack",
@@ -1335,6 +1533,69 @@
     "id": "GA_IC_Assassin_WickedStrike",
     "parentId": "ic-assassin",
     "name": "Wicked Strikes",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_BigStun",
+    "parentId": "ic-bossmagistrate",
+    "name": "Big Stun",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_FrigidMist",
+    "parentId": "ic-bossmagistrate",
+    "name": "Frigid Mists",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "always",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_Frostbolt",
+    "parentId": "ic-bossmagistrate",
+    "name": "Icy Death",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "always",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_IceSpikes",
+    "parentId": "ic-bossmagistrate",
+    "name": "Glacial Spikes",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_KnockbackCone",
+    "parentId": "ic-bossmagistrate",
+    "name": "Howling Blast",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_MeleeAutoAttack",
+    "parentId": "ic-bossmagistrate",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_IC_BossMagistrate_Redemption",
+    "parentId": "ic-bossmagistrate",
+    "name": "Splintering Ice",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -1404,36 +1665,9 @@
     "liveStatus": "live"
   },
   {
-    "id": "GA_IC_Healer_AutoAttackMelee",
-    "parentId": "ic-healer",
+    "id": "GA_IC_Lookout_MeleeAutoAttack",
+    "parentId": "ic-lookout",
     "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_IC_Healer_ChanneledMultiTargetHeal",
-    "parentId": "ic-healer",
-    "name": "Temporal Manipulation",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "always",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_IC_Healer_HighThreatChannel",
-    "parentId": "ic-healer",
-    "name": "Decripify",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_IC_Healer_TwoTargetDot",
-    "parentId": "ic-healer",
-    "name": "Erosion of Time",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -1665,123 +1899,6 @@
     "liveStatus": "live"
   },
   {
-    "id": "GA_MC_BossGuardian_AutoAttackMeleeCleave",
-    "parentId": "mc-bossguardian",
-    "name": "Cleave",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_BossGuardian_Charge",
-    "parentId": "mc-bossguardian",
-    "name": "Seek and Destroy",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_BossGuardian_Runes",
-    "parentId": "mc-bossguardian",
-    "name": "Unholy Hymn",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_BossGuardian_Soaks",
-    "parentId": "mc-bossguardian",
-    "name": "Searing Fissure",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_BossGuardian_TankSlam",
-    "parentId": "mc-bossguardian",
-    "name": "Crushing Darkness",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_BossGuardian_TickingDamageAllPlayers",
-    "parentId": "mc-bossguardian",
-    "name": "Seeping Reliquary",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostGuard_MeleeAutoAttack",
-    "parentId": "mc-wanderingghostguard",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostGuard_Slam",
-    "parentId": "mc-wanderingghostguard",
-    "name": "Restless Grasp",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostPriest_AoeExplosion",
-    "parentId": "mc-wanderingghostpriest",
-    "name": "Ghastly Nova",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostPriest_BuffCircle",
-    "parentId": "mc-wanderingghostpriest",
-    "name": "Final Prayer",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostPriest_CastProjectile",
-    "parentId": "mc-wanderingghostpriest",
-    "name": "Hollow Bolt",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostPriest_Heal",
-    "parentId": "mc-wanderingghostpriest",
-    "name": "Unholy Restoration",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_MC_WanderingGhostPriest_MeleeAutoAttack",
-    "parentId": "mc-wanderingghostpriest",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
     "id": "GA_MC_WanderingGhostWarrior_Cone",
     "parentId": "mc-wanderingghostwarrior",
     "name": "Obliterate Life",
@@ -1794,6 +1911,213 @@
     "id": "GA_MC_WanderingGhostWarrior_MeleeAutoAttack",
     "parentId": "mc-wanderingghostwarrior",
     "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BlightedMorningGlory_DotProjectile",
+    "parentId": "mf-blightedmorningglory",
+    "name": "Blighted Ichor",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BlightedMorningGlory_MeleeAutoAttack",
+    "parentId": "mf-blightedmorningglory",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BlightedMorningGlory_OnDeathHeal",
+    "parentId": "mf-blightedmorningglory",
+    "name": "Glory",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_ChanneledNova",
+    "parentId": "mf-bossnecrolord",
+    "name": "Umbral Eruption",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_DispellableSoakDot",
+    "parentId": "mf-bossnecrolord",
+    "name": "Corrupting Shot",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_DispellableSoakDot_Monitor",
+    "parentId": "mf-bossnecrolord",
+    "name": "Corrupting Shot",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_MeleeAutoAttack",
+    "parentId": "mf-bossnecrolord",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_MultiShot",
+    "parentId": "mf-bossnecrolord",
+    "name": "Crystal Volley",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_RangedAutoAttack",
+    "parentId": "mf-bossnecrolord",
+    "name": "Shoot",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_ShootDeer",
+    "parentId": "mf-bossnecrolord",
+    "name": "KillShot",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_SpreadingDot",
+    "parentId": "mf-bossnecrolord",
+    "name": "(CUT) Spreading Corruption",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossNecrolord_SummonCrystal",
+    "parentId": "mf-bossnecrolord",
+    "name": "(CUT) Pulsing Bloodstone",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossUnicorn_Charge",
+    "parentId": "mf-bossunicorn",
+    "name": "Panicked Charge",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossUnicorn_Charge_Cooldown",
+    "parentId": "mf-bossunicorn",
+    "name": "Charge",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_BossUnicorn_MeleeAutoAttack",
+    "parentId": "mf-bossunicorn",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_DawnstoneGuardian_DamageReflect",
+    "parentId": "mf-dawnstoneguardian",
+    "name": "Bloodstone Erruption",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_DawnstoneGuardian_MeleeAutoAttack",
+    "parentId": "mf-dawnstoneguardian",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_DawnstoneGuardian_Spikes",
+    "parentId": "mf-dawnstoneguardian",
+    "name": "Earthcore Upheaval",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_FoulTotemic_CastProjectile",
+    "parentId": "mf-foultotemic",
+    "name": "Shadow Lob",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_FoulTotemic_Heal",
+    "parentId": "mf-foultotemic",
+    "name": "Restoration",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_FoulTotemic_MeleeAutoAttack",
+    "parentId": "mf-foultotemic",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_FoulTotemic_SummonTotem",
+    "parentId": "mf-foultotemic",
+    "name": "Bloodstone Totem",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_MF_FoulTotemic_SummonTraps",
+    "parentId": "mf-foultotemic",
+    "name": "Corrupted Prayer",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -2304,6 +2628,51 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_NP_Stormscreamer_CastedAoeProjectile",
+    "parentId": "np-stormscreamer",
+    "name": "Ball Lightning",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "always",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_NP_Stormscreamer_CastProjectile",
+    "parentId": "np-stormscreamer",
+    "name": "Crackling Bolt",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_NP_Stormscreamer_MeleeAutoAttack",
+    "parentId": "np-stormscreamer",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_NP_Stormscreamer_PeriodicDamage",
+    "parentId": "np-stormscreamer",
+    "name": "Sky Zapper",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_NP_Stormscreamer_PeriodicDamage_Granted",
+    "parentId": "np-stormscreamer",
+    "name": "Sky Zapper",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_PR_BarbarousLasher_MeleeAutoAttack",
     "parentId": "pr-barbarouslasher",
     "name": "Attack",
@@ -2385,267 +2754,6 @@
     "liveStatus": "live"
   },
   {
-    "id": "GA_PR_BossAnchor_CannonBarrage",
-    "parentId": "pr-bossanchor",
-    "name": "Bombardment",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_CastedGrowingTankWave",
-    "parentId": "pr-bossanchor",
-    "name": "Wavestomp",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_HighTide",
-    "parentId": "pr-bossanchor",
-    "name": "High Tide",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_HighTideSwitchPhase",
-    "parentId": "pr-bossanchor",
-    "name": "High Tide",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_HighTideTether",
-    "parentId": "pr-bossanchor",
-    "name": "Anchor",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_MeleeAutoAttack",
-    "parentId": "pr-bossanchor",
-    "name": "Anchor Strike",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_MeleeAutoAttack_AreaHit",
-    "parentId": "pr-bossanchor",
-    "name": "Anchor Strike",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_PeriodicMultiSoak",
-    "parentId": "pr-bossanchor",
-    "name": "Keelhaul",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossAnchor_Reinforcements",
-    "parentId": "pr-bossanchor",
-    "name": "Cannonball Troops",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_AutoAttackMelee",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_BecomeGhost",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Unfinished Business",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_CannonAoe_Passive",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Soulpowder Cannon",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_DebuffAoePool",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Touch of Death",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_DonutAoe",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "No Quarters!",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_EmptyArenaChannel",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Thwart the Mutiny",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_ObstacleCourse",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Sever Soul",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_ObstacleCourse_All",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Sever Souls",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_QuickShots",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Quick Draw",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_Spin",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Soulpowder Cyclone",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossPirateCaptain_Split",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Captain's Orders!",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_AutoAttackMelee",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_CastedRangedProjectile",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Temptation",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_Cone",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Erupting Envy",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_Nova",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Shadowgreed Eclipse",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_ScatterCoins",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Cursed Treasure",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_SelectBallMoverPassive",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Select Ball Mover",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_SuckInCoins",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Hoard",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_SummonBall",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Orb of Bael'Aurum",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_BossTreasureDemon_Tornado",
-    "parentId": "pr-bosstreasuredemon",
-    "name": "Coalescing Avarice",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
     "id": "GA_PR_CannonPirate_Bombardment",
     "parentId": "pr-cannonpirate",
     "name": "Bombs Away!",
@@ -2688,51 +2796,6 @@
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_FoB_CastedStun",
-    "parentId": "pr-goldenconstructvolatile",
-    "name": "Mindrender Barrage",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "always",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_FoB_ChanneledSlowedMoveToTarget",
-    "parentId": "pr-goldenconstructvolatile",
-    "name": "Amalgamate",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_FoB_MeleeAutoAttack",
-    "parentId": "pr-goldenconstructvolatile",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_FoB_RangedAutoAttack",
-    "parentId": "pr-goldenconstructvolatile",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_InteractableCannon_Shoot",
-    "parentId": "pr-bosspiratecaptain",
-    "name": "Firing Cannon",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
     "liveStatus": "live"
   },
   {
@@ -2835,33 +2898,6 @@
     "liveStatus": "live"
   },
   {
-    "id": "GA_PR_TigerCat_Bite",
-    "parentId": "pr-tigercat",
-    "name": "Stalker's Bite",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_TigerCat_MeleeAutoAttack",
-    "parentId": "pr-tigercat",
-    "name": "Attack",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "unknown",
-    "liveStatus": "live"
-  },
-  {
-    "id": "GA_PR_TigerCat_SlashClaws",
-    "parentId": "pr-tigercat",
-    "name": "Slash Claws",
-    "description": null,
-    "baseCooldownSeconds": null,
-    "castInterruptibility": "never",
-    "liveStatus": "live"
-  },
-  {
     "id": "GA_PR_WaterCaster_CastedAoeProjectile",
     "parentId": "pr-watercaster",
     "name": "Sunken Gale",
@@ -2882,6 +2918,105 @@
   {
     "id": "GA_PR_WaterCaster_MeleeAutoAttack",
     "parentId": "pr-watercaster",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_Bleed",
+    "parentId": "sg-bosssiren",
+    "name": "Bleed",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_Bubble",
+    "parentId": "sg-bosssiren",
+    "name": "Undertow",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_Bubble_Granted",
+    "parentId": "sg-bosssiren",
+    "name": "Watery Grave",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_Interrupt",
+    "parentId": "sg-bosssiren",
+    "name": "Deafening Screech",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_MastTether",
+    "parentId": "sg-bosssiren",
+    "name": "Tether to Mast",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_MeleeAutoAttack",
+    "parentId": "sg-bosssiren",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_TankSlamAndLink",
+    "parentId": "sg-bosssiren",
+    "name": "Binding Strike",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_WalkOverEdge",
+    "parentId": "sg-bosssiren",
+    "name": "Siren's Song",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_BossSiren_Wave",
+    "parentId": "sg-bosssiren",
+    "name": "Necrotic Wave",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_CoralLasher_InitiateRangedAttack",
+    "parentId": "sg-corallasher",
+    "name": "Witchreef Toxin",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_SG_CoralLasher_MeleeAutoAttack",
+    "parentId": "sg-corallasher",
     "name": "Attack",
     "description": null,
     "baseCooldownSeconds": null,
@@ -4203,6 +4338,78 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_VV_BlackburnMystic_CastProjectile",
+    "parentId": "vv-blackburnmystic",
+    "name": "Frost Bolt",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnMystic_Heal",
+    "parentId": "vv-blackburnmystic",
+    "name": "Invigorate",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnMystic_MeleeAutoAttack",
+    "parentId": "vv-blackburnmystic",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnMystic_RotatingOrb",
+    "parentId": "vv-blackburnmystic",
+    "name": "Eye of Ul'morgat",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnSlaver_CastedMeleeKnockback",
+    "parentId": "vv-blackburnslaver",
+    "name": "(CUT) Backhand",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnSlaver_ChainShot",
+    "parentId": "vv-blackburnslaver",
+    "name": "Shackle Chuck",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnSlaver_MeleeAutoAttack",
+    "parentId": "vv-blackburnslaver",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackburnSlaver_ProximityChain",
+    "parentId": "vv-blackburnslaver",
+    "name": "Barbed Chain",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "always",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_VV_BlackmistCutthroat_Backstab",
     "parentId": "vv-blackmistcutthroat",
     "name": "Backstab",
@@ -4239,6 +4446,429 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_VV_BlackmistShadow_MagicSlam",
+    "parentId": "vv-blackmistshadow",
+    "name": "Shadow Slam",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistShadow_MeleeAutoAttack",
+    "parentId": "vv-blackmistshadow",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistShadow_RunePuzzle",
+    "parentId": "vv-blackmistshadow",
+    "name": "Dark Ritual",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "never",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistWhisperer_AoeDebuff",
+    "parentId": "vv-blackmistwhisperer",
+    "name": "Blinding Fear",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistWhisperer_CastProjectile",
+    "parentId": "vv-blackmistwhisperer",
+    "name": "Shadow Bolt",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistWhisperer_MeleeAutoAttack",
+    "parentId": "vv-blackmistwhisperer",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BlackmistWhisperer_Silence",
+    "parentId": "vv-blackmistwhisperer",
+    "name": "Silence",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_AutoAttack",
+    "parentId": "vv-bosschilgar",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_IceSpike",
+    "parentId": "vv-bosschilgar",
+    "name": "Grasping Pillar",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_LinearProjectiles",
+    "parentId": "vv-bosschilgar",
+    "name": "Freezing Flood",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_Shared_Orb_Explode",
+    "parentId": "vv-bosschilgar",
+    "name": "(CUT) Tidal Explosion",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_Shared_Orb_MoveToBoss",
+    "parentId": "vv-bosschilgar",
+    "name": "(CUT) Move to Body",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_Shared_Orb_PulsingDamage",
+    "parentId": "vv-bosschilgar",
+    "name": "(CUT) Tidal Pulse",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_SpawnAdds",
+    "parentId": "vv-bosschilgar",
+    "name": "Tidal Presence",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_SwirlProjectile",
+    "parentId": "vv-bosschilgar",
+    "name": "Arctic Winds",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossChilgar_TankSoakAoe",
+    "parentId": "vv-bosschilgar",
+    "name": "Glacial Slam",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_CastDotAura",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Burning Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_CastStationaryDot",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Freezing Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_ChangeAura",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Elemental Shift",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_DotAuraPassive",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Burning",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_IceTomb",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Ice Tomb",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_MeleeAutoAttack",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_SingleTargetDot",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Frost Bite",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_StationaryDotPassive",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Freezing",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossFrostTroll_Stomp",
+    "parentId": "vv-bossfrosttroll",
+    "name": "Blazing Slam",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonFire_CastDotAura",
+    "parentId": "vv-bosskaldursonfire",
+    "name": "Burning Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonFire_DotAuraPassive",
+    "parentId": "vv-bosskaldursonfire",
+    "name": "Burning Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonFire_MeleeAutoAttack",
+    "parentId": "vv-bosskaldursonfire",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonFire_Stomp",
+    "parentId": "vv-bosskaldursonfire",
+    "name": "Blazing Slam",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_CastStationaryDot",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Freezing Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_IceSpikes",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Ice Spikes",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_IceTomb",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Ice Tomb",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_MeleeAutoAttack",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_SlowAura",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Freezing Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossKaldursonIce_StationaryDotPassive",
+    "parentId": "vv-bosskaldursonice",
+    "name": "Freezing Aura",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_ChanneledAoeDamage",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Channel Ritual",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_ChanneledAoeDamageWithLines",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Channel Ritual",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_CrossLines",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Shadow Conduit",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_GoBackToPhase1",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Ritual's End",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_MeleeAutoAttack",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_RunePuzzle",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Darkness Falls",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_StartPhase2",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Dark Ritual",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_TankNuke",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Abyssal Offering",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_BossVikingMystic_TeleportAttack",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Revelation",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_ColdbrineElementalist_AoeImmobilize",
+    "parentId": "vv-coldbrineelementalist",
+    "name": "Frost Nova",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_ColdbrineElementalist_CastProjectile",
+    "parentId": "vv-coldbrineelementalist",
+    "name": "Brine Bolt",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_ColdbrineElementalist_MeleeAutoAttack",
+    "parentId": "vv-coldbrineelementalist",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_VV_ColdbrineFiend_CastBigProjectile",
     "parentId": "vv-coldbrinefiend",
     "name": "Icy Annihilation",
@@ -4266,6 +4896,42 @@
     "liveStatus": "live"
   },
   {
+    "id": "GA_VV_CravenHiisi_AttachedAttack",
+    "parentId": "vv-cravenhiisi",
+    "name": "Bonk Noggin",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_CravenHiisi_Bleed",
+    "parentId": "vv-cravenhiisi",
+    "name": "Craven Wound",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_CravenHiisi_JumpAttack",
+    "parentId": "vv-cravenhiisi",
+    "name": "Jump 'n Bonk",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_CravenHiisi_MeleeAutoAttack",
+    "parentId": "vv-cravenhiisi",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
     "id": "GA_VV_FrenziedLooter_MeleeAutoAttack",
     "parentId": "vv-frenziedlooter",
     "name": "Attack",
@@ -4284,8 +4950,17 @@
     "liveStatus": "live"
   },
   {
-    "id": "ic-elf-shardling:GA_FK_Elf_Shardling_AutoAttack",
-    "parentId": "ic-elf-shardling",
+    "id": "GA_VV_IcebiteReaver_HasteBuff",
+    "parentId": "vv-icebitereaver",
+    "name": "Frostbitten Strength",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_IcebiteReaver_MeleeAutoAttack",
+    "parentId": "vv-icebitereaver",
     "name": "Attack",
     "description": null,
     "baseCooldownSeconds": null,
@@ -4293,9 +4968,72 @@
     "liveStatus": "live"
   },
   {
-    "id": "ic-elf-shardling:GA_FK_Elf_Shardling_DeathExplosion",
-    "parentId": "ic-elf-shardling",
-    "name": "Shardling Explosion",
+    "id": "GA_VV_IcebiteReaver_Slam",
+    "parentId": "vv-icebitereaver",
+    "name": "Glacial Sunder",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_SootstainedArsonist_Cone",
+    "parentId": "vv-sootstainedarsonist",
+    "name": "Flame Blast",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_SootstainedArsonist_LobProjectile",
+    "parentId": "vv-sootstainedarsonist",
+    "name": "Big Oogha Flame",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "GA_VV_SootstainedArsonist_MeleeAutoAttack",
+    "parentId": "vv-sootstainedarsonist",
+    "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "mf-bossnecrolord:GA_MF_BossNecrolord_DeathCast",
+    "parentId": "mf-bossnecrolord",
+    "name": "Godrot Eclipse",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "mf-bossnecrolord:GA_MF_BossNecrolord_SummonTotem",
+    "parentId": "mf-bossnecrolord",
+    "name": "Bloodstone Totem",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "mf-bossunicorn:GA_MF_BossNecrolord_DeathCast",
+    "parentId": "mf-bossunicorn",
+    "name": "Godrot Eclipse",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "mf-bossunicorn:GA_MF_BossNecrolord_SummonTotem",
+    "parentId": "mf-bossunicorn",
+    "name": "Bloodstone Totem",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",
@@ -4314,6 +5052,24 @@
     "id": "st-smallbloodelemental:GA_ST_BigBloodElemental_MeleeAutoAttack",
     "parentId": "st-smallbloodelemental",
     "name": "Attack",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "vv-blackmistwhisperer:GA_VV_BossVikingMystic_TransferableDebuff",
+    "parentId": "vv-blackmistwhisperer",
+    "name": "Blinding Fear",
+    "description": null,
+    "baseCooldownSeconds": null,
+    "castInterruptibility": "unknown",
+    "liveStatus": "live"
+  },
+  {
+    "id": "vv-bossvikingmystic:GA_VV_BossVikingMystic_TransferableDebuff",
+    "parentId": "vv-bossvikingmystic",
+    "name": "Blinding Fear",
     "description": null,
     "baseCooldownSeconds": null,
     "castInterruptibility": "unknown",

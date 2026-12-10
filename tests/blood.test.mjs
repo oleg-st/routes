@@ -5,11 +5,26 @@ import {bloodRules,placementBloodDrop,positionsBlood} from '../blood.js';
 import {newRoute,newPull,bloodTimeline,effectivePositions,applyModifierPresets} from '../route-model.js';
 import {mapViews,mapBloodTowers,mapCoordinates} from '../map-views.js';
 const dungeons=JSON.parse(fs.readFileSync('data/dungeons.json'));
-const dungeon=dungeons.find(d=>d.id===bloodRules.dungeonId);
+const dungeon=dungeons.find(d=>d.id==='Level.ID.MoorCastle');
 const presets=JSON.parse(fs.readFileSync('data/modifier-placements.json'));
 const mob=id=>dungeon.enemies.find(p=>p.id===id);
 
-test('Regath drops count blood content, independent of kill score and Empowered',()=>{
+test('Blood rules match the current build and its active dungeons',()=>{
+  assert.equal(bloodRules.steamBuild,JSON.parse(fs.readFileSync('data/manifest.json')).buildId);
+  assert.equal(bloodRules.dungeonId,dungeon?.id??null);
+  if(dungeon)return;
+  assert.deepEqual(bloodRules.towers,[]);
+  assert.deepEqual(bloodRules.drops,{});
+  assert.equal(bloodRules.bloodPerTower,0);
+  for(const other of dungeons){
+    const route=newRoute(other);
+    assert.equal(positionsBlood(other.enemies,route),0);
+    assert.deepEqual(bloodTimeline(route,other),[{blood:0,total:0}]);
+    for(const view of mapViews(other))assert.deepEqual(mapBloodTowers(other,view),[]);
+  }
+});
+
+test('Regath drops count blood content, independent of kill score and Empowered',{skip:!dungeon},()=>{
   const route=newRoute(dungeon),caster=mob('mc-bloodcaster');
   assert.deepEqual(Object.fromEntries(Object.entries(bloodRules.drops).map(([id,d])=>[id,d.blood])),{
     'mc-bloodcaster':5,'mc-bloodgrunt':1,'mc-bloodguard':2,'mc-bloodhound':1,'mc-bloodsummoner':8,
@@ -22,10 +37,10 @@ test('Regath drops count blood content, independent of kill score and Empowered'
   assert.equal(placementBloodDrop(caster,route),null);
   assert.equal(positionsBlood([caster,mob('mc-bloodsummoner')],route),8);
   assert.equal(placementBloodDrop({...caster,modifier:'witch'},newRoute(dungeon)),null);
-  assert.equal(placementBloodDrop(caster,newRoute(dungeons[0])),null);
+  assert.equal(placementBloodDrop(caster,{dungeonId:'Level.ID.SandTomb'}),null);
 });
 
-test('Regath includes blood from reused SandTomb enemies in mobs and pull totals',()=>{
+test('Regath includes blood from reused SandTomb enemies in mobs and pull totals',{skip:!dungeon},()=>{
   const route=newRoute(dungeon),echo=mob('st-smallbloodelemental'),heart=mob('st-bigbloodelemental');
   assert.equal(placementBloodDrop(echo,route).blood,3);
   assert.equal(placementBloodDrop(heart,route).blood,12);
@@ -33,11 +48,10 @@ test('Regath includes blood from reused SandTomb enemies in mobs and pull totals
   assert.deepEqual(bloodTimeline(route,dungeon),[{blood:16,total:16}]);
   route.excluded=[echo.placementId];
   assert.deepEqual(bloodTimeline(route,dungeon),[{blood:13,total:13}]);
-  const sandTomb=dungeons.find(d=>d.id==='Level.ID.SandTomb');
-  assert.equal(placementBloodDrop(echo,newRoute(sandTomb)),null,'Regath blood objective stays dungeon-specific');
+  assert.equal(placementBloodDrop(echo,{dungeonId:'Level.ID.SandTomb'}),null,'Regath blood objective stays dungeon-specific');
 });
 
-test('Blood timeline follows pull order, removal, duplicates, Chicken and modifier replacements',()=>{
+test('Blood timeline follows pull order, removal, duplicates, Chicken and modifier replacements',{skip:!dungeon},()=>{
   const route=newRoute(dungeon),caster=mob('mc-bloodcaster'),oracle=mob('mc-bloodsummoner');
   route.pulls=[{...newPull(0),enemies:[caster.placementId]}, {...newPull(1),enemies:[oracle.placementId,caster.placementId,'missing']}];
   assert.deepEqual(bloodTimeline(route,dungeon),[{blood:5,total:5},{blood:8,total:13}]);
@@ -53,7 +67,7 @@ test('Blood timeline follows pull order, removal, duplicates, Chicken and modifi
   assert.ok(bloodTimeline(modified,dungeon)[0].blood<positionsBlood(dungeon.enemies,modified));
 });
 
-test('Three charging towers project through every Regath map and are absent elsewhere',()=>{
+test('Three charging towers project through every Regath map and are absent elsewhere',{skip:!dungeon},()=>{
   assert.equal(bloodRules.bloodPerTower,20);
   assert.equal(new Set(bloodRules.towers.map(t=>t.id)).size,3);
   for(const view of mapViews(dungeon)){

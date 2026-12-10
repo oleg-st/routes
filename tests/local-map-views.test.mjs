@@ -28,5 +28,6 @@ test('Active local retouched backgrounds preserve coordinates and portable route
     assert.deepEqual(drawingOnMap(imported.drawings[0],base[0],dungeon).points,[[100,100]]);
     assert.deepEqual(drawingOnMap(imported.drawings[0],reference,dungeon).points,[[100,100]]);
   }
-  assert.equal(count,6);
+  assert.ok(count>0);
+  assert.equal(count,dungeons.filter(d=>d.mapImages.length>1).length);
 });

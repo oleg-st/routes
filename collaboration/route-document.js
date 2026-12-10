@@ -1,8 +1,8 @@
 import {LoroDoc, VersionVector, UndoManager} from 'loro-crdt';
 import {drawingMap} from '../map-views.js';
-import {hasCustomPullName} from '../route-model.js';
+import {hasCustomPullName,packDifficulty} from '../route-model.js';
 import {modifierAvailable,restrictRouteModifiers} from '../game-scoring.js';
-import {checkDifficulty} from '../difficulty.js';
+import {checkDifficulty,normalizeAffixOverrides} from '../difficulty.js';
 import {replacementMembers} from '../data/route-dictionary.js';
 import {assertRouteBuild} from '../route-build.js';
 import {modifierPlacementIds,nativeModifierSpawns} from '../data/modifier-spawns.js';
@@ -20,7 +20,7 @@ function makeContext(identity, {dungeon, enemies}) {
     dungeonId:dungeon.id,
     modifierIds:kind=>modifierPlacementIds(dungeon.id,kind),
     modifierSpawns(kind,members){const spawns=nativeModifierSpawns(dungeon.id,kind,new Set(members));return spawns.length?spawns:[{placementId:'modifier:'+kind,replacedEnemies:members}];},
-    difficulty(value){return checkDifficulty(dungeon.id,value);},
+    difficulty(value,variant){return checkDifficulty(dungeon.id,value,variant);},
     modifier(kind) {invariant(modifierAvailable(dungeon.id,kind),'Modifier unavailable in this dungeon.');},
     map(key) {invariant(drawingMap(dungeon, key), 'Unknown map.');},
     originalMob(key) {invariant(placements.has(key), 'Unknown enemy placement.');},
@@ -148,7 +148,8 @@ function wrap(doc, identity, options) {
 // Called once by the owner creating/migrating a route. Other participants restore its snapshot.
 export function createRouteDocument(route, options = {}) {
   const participantRole = role(options.role ?? 'player'); assertPlayer(participantRole);
-  record(route, ['version', 'id', 'buildId', 'dungeonId', 'name', 'shadow', 'modifiers', 'pulls', 'drawings', 'excluded', 'priorityTargets', 'markers','difficulty']);
+  record(route, ['version', 'id', 'buildId', 'dungeonId', 'name', 'shadow', 'modifiers', 'pulls', 'drawings', 'excluded', 'priorityTargets', 'markers','difficulty','difficultyVariant','affixOverrides']);
+  const overrides = normalizeAffixOverrides(route.dungeonId, route.affixOverrides);
   route = restrictRouteModifiers(structuredClone(route));
   invariant(route.version === undefined || route.version === 2, 'Migrate legacy routes before creating a CRDT.');
   const identity = checkIdentity({schemaVersion: SCHEMA_VERSION, routeId: route.id ?? uuid(), documentId: uuid(),
@@ -177,7 +178,12 @@ export function createRouteDocument(route, options = {}) {
     for (const mobId of route.priorityTargets ?? []) execute({type: 'set-priority-target', mobId, priority: true});
     // Loading a route preserves its saved affixes and assignments; only a user
     // choosing a difficulty should apply that difficulty's defaults.
-    if(route.difficulty!==undefined)doc.getMap('meta').set('difficulty',context.difficulty(route.difficulty));
+    if(route.difficulty!==undefined||route.difficultyVariant!==undefined){
+      context.difficulty(route.difficulty,route.difficultyVariant);
+      doc.getMap('meta').set('difficulty',packDifficulty(route.difficulty,route.difficultyVariant));
+    }
+    doc.getMap('meta').ensureMergeableMap('affixOverrides');
+    for (const [kind, active] of Object.entries(overrides)) execute({type:'set-affix', kind, active});
     doc.commit({origin:'initialize'});
     checkDocument(doc, identity);
     return wrap(doc, identity, {...options, role: participantRole});

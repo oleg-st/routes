@@ -2,6 +2,12 @@
 export const SCHEMA_VERSION = 2;
 export const GROUPS = ['pulls', 'drawings', 'markers'];
 export const MODIFIERS = ['empowered', 'ghorn', 'witch'];
+export function readAffixOverrides(meta) {
+  const map = meta.get('affixOverrides');
+  if (map === undefined) return undefined;
+  invariant(map?.kind?.() === 'Map', 'Invalid affix overrides.');
+  return Object.fromEntries(map.entries());
+}
 export const uuid = () => globalThis.crypto.randomUUID();
 export function invariant(condition, message) {
   if (!condition) throw new Error(message);

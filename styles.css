@@ -128,6 +128,7 @@
 .map-controls .route-relic>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .map-controls .route-relic b{min-width:10px;text-align:center}
 .map-controls .modifiers button{width:34px;height:34px;padding:5px}
+.map-controls .modifiers{max-width:100%;flex-wrap:wrap}
 @media(max-width:1200px){
   .map-controls{max-width:calc(100% - 86px)}
   .map-search{top:auto;bottom:20px;right:20px}
@@ -138,6 +139,10 @@
   .map-search{bottom:16px;right:14px}
   .search-results{bottom:58px;right:14px}
 }
+@media(max-width:420px){
+  .map-controls .modifiers{gap:2px}
+  .map-controls .modifiers button{width:30px;padding:4px}
+}
 
 .pull-number{position:relative}
 .pull-number:has(.pull-shadow-icon){margin-right:14px}
@@ -146,3 +151,4 @@
 .blood-value,.pull-blood{color:#f05252;font-variant-numeric:tabular-nums;white-space:nowrap}.enemy-facts .blood-value{display:inline;font-size:inherit;margin:0;color:#f05252}
 
 .blood-drop{display:inline-block;margin-right:.2em;width:.75em;height:1em;vertical-align:-.12em;color:inherit}
+#difficulty-affixes{margin-top:6px;color:#cfbfef;font-size:11px;line-height:1.4}

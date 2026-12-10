@@ -1,12 +1,13 @@
 import {gameServiceRules as rules} from './data/game-service-rules.js';
 import {healthAffixRules} from './data/game-difficulty.js';
 import {enemyMarkerTier} from './data/enemy-marker-sizes.js';
+import {manualAffixAvailable} from './difficulty.js';
 export function polymorphChicken(enemy){
  if(enemy?.isBoss||!Number.isFinite(enemy?.baseHealth)||enemy.baseHealth<=0)return null;
  return rules.polymorphChickens[enemyMarkerTier(enemy)];
 }
 export function modifierAvailable(dungeonId,kind){
- return rules.modifierAvailabilityByDungeon[dungeonId]?.[kind]===true;
+ return rules.modifierAvailabilityByDungeon[dungeonId]?.[kind]===true||manualAffixAvailable(dungeonId,kind);
 }
 export function restrictRouteModifiers(route){
  if(route.shadow===true&&!modifierAvailable(route.dungeonId,'shadow'))route.shadow=false;
@@ -22,12 +23,12 @@ export function gameKillScore(enemy,empowered=false){
 }
 export function difficultyHealthScale(difficulty=0){
  if(!Number.isInteger(difficulty))throw new Error('Difficulty must be an integer');
- const values=rules.difficultyHealthScales;
- return values[Math.min(values.length-1,Math.max(0,difficulty))];
+ const scale=rules.difficultyHealthScales[difficulty];
+ return scale>0?scale:1;
 }
-export function enemyHealth(enemy,{empowered=false,stoneskin=false,ultimatum=false,difficulty=0}={}){
+export function enemyHealth(enemy,{empowered=false,stoneskin=false,ultimatum=false,illusion=false,difficulty=0}={}){
  const base=enemy?.baseHealth;if(!Number.isFinite(base))return null;
- const ordinary=base*difficultyHealthScale(difficulty)*(ultimatum?healthAffixRules.ultimatumMultiplier:1);
+ const ordinary=base*difficultyHealthScale(difficulty)*(ultimatum?healthAffixRules.ultimatumMultiplier:1)*(illusion?healthAffixRules.illusionMultiplier:1);
  const capped=rules.modifierDifficultyCap>0?Math.min(difficulty,rules.modifierDifficultyCap):difficulty;
  // Empowered and Stone Skin independently add capped base HP (AddFinal).
  // Stone Skin also carries the game's flat post-calculation bonus.

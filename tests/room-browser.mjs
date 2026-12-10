@@ -67,7 +67,9 @@ try{
     await b.waitForFunction(()=>document.querySelector('#room-status').dataset.sync==='synced');
     assert.equal(await b.locator('#room-diagnostic').isVisible(),true);
   }
-  await selectAffix(b,'empowered');await a.waitForFunction(()=>document.querySelector('#empowered').getAttribute('aria-pressed')==='true');
+  await selectAffix(b,'ghorn');
+  await a.waitForFunction(()=>document.querySelector('#ghorn').getAttribute('aria-pressed')==='true');
+  await a.locator('[data-placement="modifier:ghorn"]').waitFor({state:'attached'});
   const map=await b.locator('#map').boundingBox(),click=(x,y)=>b.mouse.click(map.x+x,map.y+y);
   await b.locator('[data-tool=marker]').click();await click(400,380);await b.locator('#marker-label').fill('Team marker');await b.locator('#place-marker').click();
   await b.locator('[data-tool=marker]').click();await click(500,420);await b.locator('[data-marker-icon="number"]').click();await b.locator('#marker-label').fill('Shared note');await b.locator('#place-marker').click();
@@ -114,7 +116,24 @@ try{
   await a.locator('#add-pull').click();await b.waitForFunction(()=>document.querySelector('#pull-count').textContent==='2');
   await a.locator('#dungeon').selectOption(previousDungeon);await b.waitForFunction(id=>document.querySelector('#dungeon').value===id&&document.querySelectorAll('#drawings > g').length===5,previousDungeon);
   assert.equal(await b.locator('#pull-count').textContent(),'2');
-  const archived=await b.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('fellowship-route-together');request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction('bookmarks'),read=tx.objectStore('bookmarks').getAll();read.onsuccess=()=>resolve(read.result);tx.oncomplete=()=>db.close();};}));
+  assert.equal(await b.locator('#ghorn').getAttribute('aria-pressed'),'true');
+  const {buildId}=JSON.parse(fs.readFileSync('data/manifest.json'));
+  const archived=await b.evaluate(build=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('fellowship-route-together-'+build);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains('bookmarks')){
+        db.close();
+        reject(new Error('Missing bookmarks store for build '+build));
+        return;
+      }
+      const read=db.transaction('bookmarks').objectStore('bookmarks').getAll();
+      read.onsuccess=()=>resolve(read.result);
+      read.onerror=()=>reject(read.error);
+      db.close();
+    };
+  }),buildId);
   assert.ok(archived.some(route=>route.dungeonId===previousDungeon));assert.ok(archived.some(route=>route.dungeonId===nextDungeon));
   await a.reload();await a.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);await a.waitForFunction(()=>document.querySelector('#room-session-list [data-leader=true]')?.textContent.includes('(you)'));
   // Persisting and reconnecting keeps lineage and role without sharing IndexedDB across contexts.

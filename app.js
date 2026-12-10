@@ -12,7 +12,10 @@ import {modifierStats} from './data/game-modifier-stats.js';
 import {replacementMembers} from './data/route-dictionary.js';
 import {gameServiceRules} from './data/game-service-rules.js';
 import {modifierAvailable} from './game-scoring.js';
-import {difficultyOptions,difficultyChoice,applyDifficulty,formatHealth} from './difficulty.js';
+import {
+  difficultyOptions,difficultyChoice,applyDifficulty,formatHealth,defaultDifficultyModifiers,
+  activeDifficultyModifiers,manualAffixKinds,affixDifficulties,illusionTier,isIllusionTarget,populationPositions
+} from './difficulty.js';
 import {placementHealth,positionsHealth,routeHealth,shadowHealth} from './route-model.js';
 import {markerAnchor} from './data/marker-anchors.js';
 import {fullMapBuildId} from './data/full-maps.js';
@@ -27,6 +30,7 @@ import {createRouteDocument,restoreRouteDocument} from './collaboration/route-do
 import {openRouteStorage} from './collaboration/route-storage.js';
 import {serializeStorageBackup} from './collaboration/storage-backup.js';
 import {createLogImportUI} from './log-import/import-ui.js';
+import {loggedDifficultyChoice} from './log-import/fight-label.js';
 import {movementTrailLines} from './log-import/movement-trail.js';
 import {captureLogCallback,createLiveImport} from './log-import/live-import.js';
 let logCallback;
@@ -85,13 +89,104 @@ function repairSelection(){if(!route.pulls.some(p=>p.id===activePull))activePull
 function active(){return route.pulls.find(p=>p.id===activePull)||route.pulls[0];}
 function assigned(){return new Map(route.pulls.flatMap((p,i)=>p.enemies.map(id=>[id,{pull:p,index:i}])));}
 function currentPositions(){return effectivePositions(route,dungeon).filter(e=>onMap(e,mapLayer));}
-function refreshPositions(){positions=new Map(effectivePositions(route,dungeon).map(p=>[p.placementId,p]));}
+function refreshPositions(){
+  positions=new Map(effectivePositions(route,dungeon).map(p=>[p.placementId,p]));
+  const population=populationPositions(dungeon,activeDifficultyModifiers(route).includes('illusions'));
+  packNumbers=new Map([...new Set(population.map(p=>p.packId))].map((id,i)=>[id,i+1]));
+  packNumbers.set('modifier:ghorn','Ghorn');packNumbers.set('modifier:witch','Witch');
+}
 function pointScore(p){return placementScore(p,enemies.get(p.id),route);}
 function positionsPercent(members){
   const scores=members.map(pointScore);
   return dungeon.requiredScore>0&&!scores.some(score=>score==null)?scores.reduce((sum,score)=>sum+score,0)/dungeon.requiredScore*100:null;
 }
 function isEmpowered(p){return route.modifiers.empowered.active&&route.modifiers.empowered.enemies.includes(p.placementId)&&!enemies.get(p.id)?.isBoss;}
+const affixNames={
+  warpstones:'Greater Warpstones',illusions:"Beguiler's Presence",
+  stoneskin:'Stone Skin',ultimatum:'Ultimatum'
+};
+function renderDifficulty(choices,selected,active){
+  const picker=$('#difficulty');
+  const options=[new Option('Not selected','')];
+  for(const choice of choices){
+    if(!choice.variants){options.push(new Option(choice.label,choice.value));continue;}
+    if(choice===selected&&route.difficultyVariant===undefined){
+      const unresolved=new Option(choice.label+' · Choose variant',choice.value+'-unknown');
+      unresolved.disabled=true;
+      options.push(unresolved);
+    }
+    choice.variants.forEach((flags,index)=>{
+      const code=choice.label+String.fromCharCode(65+index);
+      const option=new Option(code,index?choice.value+'-'+index:choice.value);
+      option.title=flags.map(kind=>affixNames[kind]).filter(Boolean).join(' · ');
+      options.push(option);
+    });
+  }
+  picker.replaceChildren(...options);
+  if(selected?.variants&&route.difficultyVariant===undefined)picker.value=route.difficulty+'-unknown';
+  else picker.value=route.difficultyVariant?route.difficulty+'-'+route.difficultyVariant:route.difficulty??'';
+  picker.disabled=!canEdit();
+  const labels=active.map(kind=>affixNames[kind]).filter(Boolean);
+  if(!selected&&active.includes('illusions')){
+    const preview=illusionTier(dungeon.id);
+    labels.push(preview?preview.label+' target preview':'Select a difficulty to predict the four targets');
+  }
+  const summary=$('#difficulty-affixes');
+  summary.hidden=!labels.length;
+  summary.textContent=labels.join(' · ');
+  picker.title=summary.textContent;
+}
+function affixLevels(kind){
+  const labels=[];
+  for(const choice of affixDifficulties(dungeon.id,kind)){
+    if(choice.modifiers.includes(kind))labels.push(choice.label);
+    else choice.variants.forEach((flags,index)=>{
+      if(flags.includes(kind))labels.push(choice.label+String.fromCharCode(65+index));
+    });
+  }
+  return labels.join(', ');
+}
+function renderModifierButtons(selected,active){
+  const defaults=defaultDifficultyModifiers(route);
+  const editable=canEdit();
+  const variant=route.difficultyVariant===undefined?'':String.fromCharCode(65+route.difficultyVariant);
+  for(const button of $$('.modifiers button')){
+    const kind=button.id;
+    const available=modifierAvailable(dungeon.id,kind);
+    const mod=route.modifiers[kind];
+    let enabled=active.includes(kind),placed=true,detail='';
+    if(kind==='shadow'){
+      enabled=route.shadow;
+      detail='Show estimated Shadow Orbs';
+    }else if(kind==='empowered'){
+      enabled=mod.active;
+      const count=mod.enemies.length||data['modifier-placements'].dungeons[dungeon.id]?.empowered?.length||0;
+      placed=count>0;
+      detail=count+' marked enemies';
+    }else if(kind==='ghorn'||kind==='witch'){
+      enabled=mod.active;
+      placed=Boolean(mod.packId);
+      detail=packNumbers.has(mod.packId)?'G'+packNumbers.get(mod.packId):(mod.replacedEnemies?.length??0)+' replacement enemies';
+    }else{
+      detail=affixLevels(kind);
+    }
+    const expected=defaults.includes(kind);
+    const overridden=Boolean(selected)&&enabled!==expected;
+    button.setAttribute('aria-pressed',String(enabled));
+    const badge=button.querySelector('.affix-override');
+    badge.hidden=!overridden;
+    badge.textContent=enabled?'+':'−';
+    button.disabled=!editable||!available||!placed;
+    button.hidden=!available||!placed;
+    if(!available)detail='Unavailable in this dungeon';
+    else if(!placed)detail='No recorded placements in this dungeon';
+    else if(!editable)detail='Read-only route';
+    else if(overridden)detail=`Manually ${enabled?'enabled':'disabled'}, normally ${expected?'on':'off'} at ${selected.label}${variant}`;
+    button.setAttribute('aria-description',detail);
+    button.title=button.getAttribute('aria-label')+' · '+detail;
+  }
+  $('.modifiers').hidden=$$('.modifiers button').every(button=>button.hidden);
+}
 function coordinates(e){return mapCoordinates(e,mapLayer);}
 function markerCoordinates(e){return enemyMarkerCenters.get(e.placementId)||coordinates(e);}
 function availableImage(e){return e?.images?.find(i=>i.size==='200')?.path||e?.images?.[0]?.path;}
@@ -131,9 +226,8 @@ function displayRouteDocument(next,binding,{preserveMap=false}={}){
     routeDocument=next;routeBinding=binding;route=next.snapshot();dungeon=data.dungeons.find(d=>d.id===next.identity.dungeonId);
     store.drafts[dungeon.id]=route.id;store.lastDungeon=dungeon.id;
     stopRoute=next.subscribe(event=>{if(event.origin==='import')queueMicrotask(()=>{if(routeDocument===next)refreshRoute();});});
-    positions=new Map(dungeon.enemies.map(e=>[e.placementId,e]));packNumbers=new Map([...new Set(dungeon.enemies.map(e=>e.packId))].map((id,i)=>[id,i+1]));
+    refreshPositions();
     routeBusy=false;
-    packNumbers.set('modifier:ghorn','Ghorn');packNumbers.set('modifier:witch','Witch');
     activePull=route.pulls[0]?.id??null;inspected=null;$('#inspector').hidden=true;$('#dungeon').value=dungeon.id;$('#search').value='';$('#search-results').hidden=true;
     const views=mapViews(dungeon);
     if($('#floors'))$('#floors').innerHTML=views.map((m,i)=>`<button data-floor="${i}">${esc(floorName(m,i))}</button>`).join('');
@@ -287,27 +381,11 @@ function render(){
     $('#total-score').textContent=`${fmt(totals.score)} KS · ${pct(totals.percent)}`;
     $('#score-remaining').textContent=orbsLeft>0?`${orbsLeft} orbs left`:'';
   }
-  $('#shadow').setAttribute('aria-pressed',String(route.shadow));
   const selectedDifficulty=difficultyChoice(dungeon.id,route.difficulty);
-  for(const kind of ['shadow','empowered','ghorn','witch']){
-    const button=$('#'+kind),available=modifierAvailable(dungeon.id,kind);
-    const placed=kind==='shadow'||(kind==='empowered'?(route.modifiers.empowered.enemies.length||data['modifier-placements'].dungeons[dungeon.id]?.empowered?.length):route.modifiers[kind].packId);
-    const active=kind==='shadow'?route.shadow:route.modifiers[kind].active;
-    const expected=selectedDifficulty?.modifiers.includes(kind),overridden=selectedDifficulty&&active!==expected;
-    button.setAttribute('aria-pressed',String(active));
-    const badge=button.querySelector('.affix-override');
-    badge.hidden=!overridden;badge.textContent=active?'+':'−';
-    const deviation=overridden?`Manually ${active?'enabled':'disabled'}; normally ${expected?'on':'off'} at ${selectedDifficulty.label}`:'';
-    if(deviation)button.setAttribute('aria-description',deviation);else button.removeAttribute('aria-description');
-    button.disabled=!canEdit()||!available||!placed;
-    button.hidden=button.disabled&&button.getAttribute('aria-pressed')!=='true';
-    const detail=!available?'Unavailable in this dungeon':!canEdit()?'Read-only route':!placed?'No recorded placements in this dungeon':kind==='shadow'?'Show estimated Shadow Orbs':kind==='empowered'?`${route.modifiers.empowered.enemies.length} marked enemies`:`${packNumbers.has(route.modifiers[kind].packId)?'G'+packNumbers.get(route.modifiers[kind].packId):(route.modifiers[kind].replacedEnemies?.length??0)+' replacement enemies'}`;
-    button.title=button.getAttribute('aria-label')+' · '+(deviation||detail);
-  }
-  $('.modifiers').hidden=$$('.modifiers button').every(button=>button.hidden);
-  const health=route.difficulty===undefined?null:routeHealth(route,dungeon,enemies),choices=difficultyOptions(dungeon.id);
-  $('#difficulty').innerHTML='<option value="">Not selected</option>'+choices.map(c=>'<option value="'+c.value+'">'+c.label+'</option>').join('');
-  $('#difficulty').value=route.difficulty??'';$('#difficulty').disabled=!canEdit();
+  const activeAffixes=activeDifficultyModifiers(route);
+  renderModifierButtons(selectedDifficulty,activeAffixes);
+  renderDifficulty(difficultyOptions(dungeon.id),selectedDifficulty,activeAffixes);
+  const health=route.difficulty===undefined?null:routeHealth(route,dungeon,enemies);
   $('#show-hp').disabled=!showHealth();$('#show-hp').parentElement.title=showHealth()?'Show HP on the map':'Select a difficulty to show HP on the map';
   $('#route-health').hidden=!health;
   $('#route-health').innerHTML=health?'<div>HP '+hp(health.total,false)+'</div><div title="Total route HP divided by the full dungeon timer; combined group DPS, without travel time."><strong>'+formatHealth(health.dps)+'</strong> DPS</div>':'';
@@ -495,13 +573,36 @@ function renderBloodTowers(){
     root.append(g);
   }
 }
-function renderCampfires(){
+function mapWarpstones(unit){
+  if(!activeDifficultyModifiers(route).includes('warpstones'))return [];
+  const markers=[];
+  // Keep the number legible without letting the diamond grow across a pack at high zoom.
+  const size=Math.min(mapLayer.width/1400,2*unit);
+  for(const [index,pair] of (dungeon.warpstones??[]).entries()){
+    for(const [end,stone] of pair.entries()){
+      if(!onMap(stone,mapLayer))continue;
+      markers.push({
+        id:`warpstone:${index}:${end}`,number:index+1,point:mapCoordinates(stone,mapLayer),
+        size,radius:13.5*size+2*unit,maxDisplacement:0
+      });
+    }
+  }
+  return markers;
+}
+function renderCampfires(warpstones){
   const root=$('#campfires');root.replaceChildren();
   // Fixed map units: both position and size follow the map's zoom and pan.
   const size=mapLayer.width*16/1400;
   for(const {id,point:[x,y]} of mapCampfires(dungeon,mapLayer)){
     const g=svg('g',{'data-campfire':id,transform:`translate(${x} ${y})`,role:'img','aria-label':'Campfire','pointer-events':'none'});
     g.append(svg('title',{},'Campfire'),svg('image',{href:'images/pois/bonfire.avif',x:-size/2,y:-size/2,width:size,height:size}));root.append(g);
+  }
+  for(const {number,point:[x,y],size:stoneSize} of warpstones){
+    const label='Greater Warpstones · Pair '+number;
+    const marker=svg('g',{'data-warpstone':number,transform:`translate(${x} ${y}) scale(${stoneSize})`,role:'img','aria-label':label,'pointer-events':'none'});
+    marker.append(svg('title',{},label),svg('path',{d:'M0 -12 9 0 0 12 -9 0Z',fill:'#281746',stroke:'#d7b3ff','stroke-width':1.8}),
+      svg('text',{'text-anchor':'middle',y:4,fill:'#fff','font-size':11,'font-weight':800},String(number)));
+    root.append(marker);
   }
 }
 function renderMapStart(unit){
@@ -579,6 +680,8 @@ function renderMap({zoomOnly=false}={}){
     const r=radius*enemyMarkerScale(enemies.get(p.id));
     return {id:p.placementId,point:markerAnchor(p,mapLayer)||coordinates(p),radius:r,maxDisplacement:Math.max(40*unit,r*2)};
   });
+  const warpstones=mapWarpstones(unit);
+  layoutMarkers.push(...warpstones);
   const layoutKey=JSON.stringify([unit,layoutMarkers]);
   if(layoutKey!==enemyMarkerLayoutKey){
     enemyMarkerCenters=separateMarkerCenters(layoutMarkers,0,.25,{tolerance:.02*unit});enemyMarkerLayoutKey=layoutKey;
@@ -586,7 +689,8 @@ function renderMap({zoomOnly=false}={}){
   const visible=visiblePositions(),sorted=[...visible].sort((a,b)=>Number(enemies.get(a.id)?.isBoss)-Number(enemies.get(b.id)?.isBoss));
   zoomOnly=zoomOnly&&sorted.length===markerGeometry.size&&sorted.every(p=>markerGeometry.has(p.placementId));
   if(zoomOnly)resizeMapStart(unit);
-  else{renderMapStart(unit);renderCampfires();renderBloodTowers();}
+  else{renderMapStart(unit);renderBloodTowers();}
+  if(!zoomOnly||warpstones.length)renderCampfires(warpstones);
   let trailRoot=$('#log-movement');
   if(!trailRoot){trailRoot=svg('g',{id:'log-movement','pointer-events':'none','aria-label':'Approximate party movement'});$('#markers').before(trailRoot);}
   if(!zoomOnly)trailRoot.replaceChildren();
@@ -643,12 +747,21 @@ function renderMap({zoomOnly=false}={}){
       group.setAttribute('aria-label',group.getAttribute('aria-label')+', Priority target');
       group.append(svg('circle',{cx:x,cy:y,r:r+unit*(empowered?7:4),class:'priority-target-ring','pointer-events':'none'}));
     }
-    for(const status of [empowered&&{kind:'empowered',name:'Empowered',icon:empoweredIcon,side:-1,color:'#ffbb25',background:'#1a1005'},p.sleeping&&{kind:'sleeping',name:'Sleeping',side:1,color:'#d6d0ff'}].filter(Boolean)){
+    const illusion=!chicken&&isIllusionTarget(route,p.placementId);
+    const candidate=!chicken&&p.illusionOnly&&!illusionTier(dungeon.id,route.difficulty);
+    if(illusion)group.setAttribute('aria-label',group.getAttribute('aria-label')+", Beguiler's Presence");
+    if(candidate)group.setAttribute('aria-label',group.getAttribute('aria-label')+', Possible Beguiler target');
+    for(const status of [
+      empowered&&{kind:'empowered',name:'Empowered',icon:empoweredIcon,side:-1,color:'#ffbb25',background:'#1a1005'},
+      p.sleeping&&{kind:'sleeping',name:'Sleeping',side:1,color:'#d6d0ff',symbol:'Z'},
+      illusion&&{kind:'illusion',name:affixNames.illusions,side:p.sleeping?0:1,color:'#dbabff',symbol:'◆'},
+      candidate&&{kind:'illusion-candidate',name:'Possible Beguiler target',side:p.sleeping?0:1,color:'#dbabff',symbol:'◇'}
+    ].filter(Boolean)){
       const bx=x+status.side*r*.85,by=y-r*.9,br=7*unit;
       const badge=svg('g',{['data-'+status.kind+'-badge']:p.placementId,'data-placement':p.placementId,opacity:matchesSearch(p)?1:.14,style:'cursor:pointer'});
       badge.append(svg('title',{},`${enemy.name} · ${status.name}`));
       if(status.icon)badge.append(svg('circle',{cx:bx,cy:by,r:br+2*unit,fill:status.background,stroke:status.color,'stroke-width':2,'vector-effect':'non-scaling-stroke'}),svg('image',{href:status.icon,x:bx-br,y:by-br,width:br*2,height:br*2,'clip-path':'url(#mob-portrait-clip)',preserveAspectRatio:'xMidYMid slice','pointer-events':'none'}));
-      else badge.append(svg('text',{x:bx,y:by,'text-anchor':'middle','dominant-baseline':'central','font-size':9*unit,'font-weight':800,fill:status.color,stroke:'#25213c','stroke-width':2.5,'paint-order':'stroke','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'},'Z'));
+      else badge.append(svg('text',{x:bx,y:by,'text-anchor':'middle','dominant-baseline':'central','font-size':9*unit,'font-weight':800,fill:status.color,stroke:'#25213c','stroke-width':2.5,'paint-order':'stroke','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'},status.symbol));
       $('#status-badges').append(badge);
       badges.push({group:badge,circle:badge.querySelector('circle'),image:badge.querySelector('image'),text:badge.querySelector('text'),side:status.side});
       markerScaleTargets.push({group:badge,x,y});
@@ -831,12 +944,18 @@ function chooseEnemy(id,event){if(logPreview){logImportUI.choosePlacement(id);re
 function commitDrawing(){if(draft.length!==2)return;const drawing={id:uid(),mapId:mapLayer.id,kind:tool,color:relicColors[tool]||arrowColor,...(tool==='line'?{width:arrowWidth}:{}),points:draft.map(p=>[...p])};draft=[];change({type:'add-drawing',...drawing});}
 function showDialog(title,html){cursorUI?.pause();$('#dialog-title').textContent=title;$('#dialog-content').innerHTML=html;if(!$('#dialog').open)$('#dialog').showModal();}
 function showScoreInfo(){
-  showDialog('Scoring',`<p>Kill score uses the game’s current values, rounded up per enemy after modifiers. Replaced enemies and Chicken targets contribute zero.</p><p>Empowered multiplies kill score by ${gameServiceRules.empoweredScoreMultiplier}. Its extra health scales only up to difficulty ${gameServiceRules.modifierDifficultyCap}; ordinary health continues scaling. The inspector, HP totals and pack efficiency use the selected difficulty. The cap corresponds to E${gameServiceRules.modifierDifficultyCap-20}.</p><p>Selected difficulty also applies Ultimatum to bosses and Stone Skin to eligible non-boss enemies. Stone Skin adds capped base health independently of Empowered. Its death explosions are not subtracted from route HP.</p><p>Ruins of Regath has three blood towers, each requiring 20 blood. Blood totals count the blood contained in drops from selected enemies; each orb can contain more than one blood. Totals are cumulative potential blood, before pickups and tower deposits. Chicken targets and replaced enemies contribute no blood.</p><p>Shadow Lord uses cumulative kill score and the game’s rounded percentage thresholds. Ghorn and Witch contribute; Emissaries do not. Every ${gameServiceRules.shadowOrbsPerLord} collected orbs can summon an Emissary.</p><p class="muted">Orb totals predict the selected deaths. Pickup timing, unselected summons, resets and failed spawns are not simulated. Total route HP includes selected bosses and summoned Emissaries. Chicken targets use their size-specific chicken HP at the selected difficulty. The original enemy’s Empowered bonus is removed; affixes use the chicken’s own eligibility. Minimum group DPS is total HP divided by the full dungeon timer, with no allowance for travel. Kill score percentage is shown against the ordinary dungeon requirement; Shadow Lord completion requires defeating the summoned Emissaries.</p>`);
+  showDialog('Scoring',`
+    <p>Kill score rounds up per enemy after modifiers. Replaced enemies and Chicken targets contribute zero.</p>
+    <p>Empowered multiplies kill score by ${gameServiceRules.empoweredScoreMultiplier}. Empowered and Stone Skin add health independently, with bonus scaling capped at difficulty ${gameServiceRules.modifierDifficultyCap}. Ultimatum increases boss health. The inspector, HP totals and pack efficiency use the selected difficulty.</p>
+    <p>Choosing a difficulty or variant applies its affixes. Use the map toolbar to override them. A + marks a manually enabled affix and a − marks a disabled one. Choosing another difficulty resets these overrides.</p>
+    <p>With Beguiler’s Presence, filled diamonds mark four predicted targets with reduced health. Hollow diamonds mark possible targets until you choose a difficulty. Mirror Images grant zero kill score. Matching numbers mark the two ends of each Greater Warpstone pair.</p>
+    <p>Shadow Lord uses cumulative kill score and rounded percentage thresholds. Ghorn and Witch contribute to orb generation. Every ${gameServiceRules.shadowOrbsPerLord} collected orbs can summon an Emissary.</p>
+    <p class="muted">Orb totals assume successful pickups and spawns. Total route HP includes selected bosses and summoned Emissaries. Chicken targets use their own health and affix eligibility. Minimum group DPS divides total HP by the full dungeon timer, with no allowance for travel. Shadow Lord completion also requires defeating the summoned Emissaries.</p>`);
 }
 function showHelp(){showDialog('Start your route with a pull',`<div class="help-grid"><kbd>Click</kbd><span>Add an unassigned pack to the active pull, or remove an assigned pack from its current pulls.</span><kbd>Shift + Click</kbd><span>Add an unassigned pack to the active pull if it is empty; otherwise create a new pull immediately after it.</span><kbd>Right-click enemy</kbd><span>Add or remove one mob, toggle Chicken or Priority target, or choose Info for stats and abilities.</span><kbd>B / V</kbd><span>Box selection of whole packs / pack selection.</span><kbd>N</kbd><span>Create and select the next pull.</span><kbd>S</kbd><span>Split a pull: drag a line or click two points. The pull with the longest intersection is split; mobs closer to the previous pull or entrance stay first. The other part is inserted immediately after it. Preview rings show both groups; Esc cancels.</span><kbd>D · Esc</kbd><span>Draw an arrow with two clicks · cancel. Choose color and thickness beside the arrow tool. Hover an arrow and drag either endpoint.</span><kbd>Right-click drawing</kbd><span>Delete an arrow, portal or invisibility path; edit or delete a note. Hover a numbered note to read its text.</span><kbd>Scroll / F</kbd><span>Zoom / fit the map.</span><kbd>Drag</kbd><span>Pan the map. With other tools, drag using the right mouse button.</span><kbd>Ctrl + Z / Y</kbd><span>Undo / redo a change.</span></div><p>Drag pulls to reorder them. Clicking an assigned enemy removes its whole pack from the pulls it belongs to. Routes are stored in this browser; export a route string to keep a separate copy.</p><p>The counter uses the base kill scores of selected enemies. <button id="help-score" class="text-button">Shadow Lord calculations and limitations ↗</button></p>`);$('#help-score').onclick=showScoreInfo;}
 function renderInspector(id){
   const p=positions.get(id);if(!p){inspected=null;$('#inspector').hidden=true;return;}inspected=id;const e=enemies.get(p.id),score=pointScore(p),abilities=enemyAbilities(data.abilities,p.id);
-  $('#inspector').innerHTML=`<button class="close-inspector" aria-label="Close enemy details">×</button><div class="enemy-profile">${availableImage(e)?'<img src="'+availableImage(e)+'" alt="">':''}<div><h2>${esc(placementName(p,e))}</h2><small>${p.modifier?enemies.get(p.id).name:'G'+packNumbers.get(p.packId)} · ${e.isBoss?'Boss':e.canBeControlled?'Can be crowd-controlled':'Immune to crowd control'}</small></div></div><div class="enemy-facts"><div><span>Kill score</span>${fmt(score)} / ${pct(score/dungeon.requiredScore*100)}${bloodSummary([p])}</div>${route.difficulty===undefined?'':`<div><span>Health · ${esc(difficultyChoice(dungeon.id,route.difficulty)?.label??'')}</span>${hp(placementHealth(p,e,route),false)}</div>`}</div>${route.modifiers.empowered.active&&route.modifiers.empowered.enemies.includes(id)?'<small class="empowered-label">Empowered</small>':''}<h3>ABILITIES · ${abilities.length}</h3>${abilities.length?abilities.map(a=>`<div class="ability"><strong>${esc(a.name)}</strong>${a.description?.replace(/<[^>]*>/g,'').trim()?'<p>'+esc(a.description.replace(/<[^>]*>/g,''))+'</p>':''}<small>${a.castInterruptibility==='always'?'Interruptible':a.castInterruptibility==='sometimes'?'Interruptibility depends on phase':a.castInterruptibility==='never'?'Not interruptible':''}${a.baseCooldownSeconds?' · CD '+fmt(a.baseCooldownSeconds)+' s':''}</small></div>`).join(''):'<p class="muted">No descriptions are available in the dataset.</p>'}`;
+  $('#inspector').innerHTML=`<button class="close-inspector" aria-label="Close enemy details">×</button><div class="enemy-profile">${availableImage(e)?'<img src="'+availableImage(e)+'" alt="">':''}<div><h2>${esc(placementName(p,e))}</h2><small>${p.modifier?enemies.get(p.id).name:'G'+packNumbers.get(p.packId)} · ${e.isBoss?'Boss':e.canBeControlled?'Can be crowd-controlled':'Immune to crowd control'}</small></div></div><div class="enemy-facts"><div><span>Kill score</span>${fmt(score)} / ${pct(score/dungeon.requiredScore*100)}${bloodSummary([p])}</div>${route.difficulty===undefined?'':`<div><span>Health · ${esc(difficultyChoice(dungeon.id,route.difficulty)?.label??'')}</span>${hp(placementHealth(p,e,route),false)}</div>`}</div>${route.modifiers.empowered.active&&route.modifiers.empowered.enemies.includes(id)?'<small class="empowered-label">Empowered</small>':''}${!route.excluded.includes(id)&&isIllusionTarget(route,id)?'<small class="illusion-label">◆ Beguiler’s Presence</small>':''}<h3>ABILITIES · ${abilities.length}</h3>${abilities.length?abilities.map(a=>`<div class="ability"><strong>${esc(a.name)}</strong>${a.description?.replace(/<[^>]*>/g,'').trim()?'<p>'+esc(a.description.replace(/<[^>]*>/g,''))+'</p>':''}<small>${a.castInterruptibility==='always'?'Interruptible':a.castInterruptibility==='sometimes'?'Interruptibility depends on phase':a.castInterruptibility==='never'?'Not interruptible':''}${a.baseCooldownSeconds?' · CD '+fmt(a.baseCooldownSeconds)+' s':''}</small></div>`).join(''):'<p class="muted">No descriptions are available in the dataset.</p>'}`;
   $('#inspector').hidden=false;$('.close-inspector').onclick=()=>{$('#inspector').hidden=true;inspected=null;};
 }
 function renderModifierHighlight(){
@@ -967,8 +1086,12 @@ function logPreviewRoute(fixture,state,id){
   next.modifiers.empowered={active:fixture.empowered,enemies:[...new Set([...next.modifiers.empowered.enemies,...groups.flatMap(g=>g.empowered)])]};
   for(const kind of ['ghorn','witch'])next.modifiers[kind].active=fixture.replacement[kind].active;
   // Use the exact level recorded by Fellowship Logs; affixes cannot identify a level.
-  const importedDifficulty=difficultyChoice(target.id,fixture.difficulty);
-  if(importedDifficulty){next.difficulty=importedDifficulty.value;applyDifficulty(next);}
+  const importedDifficulty=loggedDifficultyChoice(target.id,fixture.difficulty);
+  if(importedDifficulty){
+    next.difficulty=importedDifficulty.value;
+    if(fixture.difficultyVariant!==undefined)next.difficultyVariant=fixture.difficultyVariant;
+    applyDifficulty(next);
+  }
   next.pulls=state.pulls.filter(p=>p.groups.length||!state.complete&&p===state.pulls.at(-1)).map((p,i)=>{
     const members=p.groups.flatMap(id=>fixture.groups[id].enemies);
     return {...newPull(i),id:`log-pull-${i}`,enemies:members};
@@ -1143,12 +1266,21 @@ function bind(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideChickenTooltip();});
   window.addEventListener('resize',hideChickenTooltip);
   $('#dungeon').onchange=run(e=>changeDungeon(e.target.value));if($('#floors'))$('#floors').onclick=e=>{const b=e.target.closest('[data-floor]');if(b)chooseFloor(Number(b.dataset.floor));};
-  $('#difficulty').onchange=e=>{hideHover();hidePullTooltip();hideChickenTooltip();change({type:'set-difficulty',value:e.target.value===''?null:Number(e.target.value)});};
+  $('#difficulty').onchange=e=>{
+    hideHover();hidePullTooltip();hideChickenTooltip();
+    const [level,variant]=e.target.value.split('-');
+    const value=level===''?null:Number(level);
+    const choice=difficultyChoice(dungeon.id,value);
+    change({type:'set-difficulty',value,...(choice?.variants?{variant:Number(variant??0)}:{})});
+  };
   try{$('#show-hp').checked=localStorage.getItem('fellowship-show-hp')==='true';}catch{}
   $('#show-hp').onchange=()=>{try{localStorage.setItem('fellowship-show-hp',String($('#show-hp').checked));}catch{}renderMap();};
   $('#route-name').oninput=updateSaveButton;
   $('#route-name').onchange=e=>change({type:'set-meta',patch:{name:e.target.value.trim()||route.name}});
   $('#shadow').onclick=()=>change({type:'set-meta',patch:{shadow:!route.shadow}});
+  for(const kind of manualAffixKinds){
+    $('#'+kind).onclick=()=>change({type:'set-affix',kind,active:!activeDifficultyModifiers(route).includes(kind)});
+  }
   for(const kind of ['empowered','ghorn','witch']){
     const button=$('#'+kind);
     button.onclick=()=>toggleRouteModifier(kind);

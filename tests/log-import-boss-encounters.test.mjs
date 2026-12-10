@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {stormwatchBoss} from '../data/boss-encounters.js';
+import {difficultyOptions} from '../difficulty.js';
+import {modifierLogIDs} from '../data/game-difficulty.js';
+import {mirrorImageEffectID} from '../data/game-summon-rules.js';
 import {correctDungeon,placementName} from '../data/placement-corrections.js';
 import {matchLiveLog} from '../log-import/live-matcher.js';
 import {createReviewSession} from '../log-import/review-session.js';
@@ -23,6 +26,53 @@ const log=events=>({complete:true,reportCode:'example',fight:{id:5,startTime:0,e
   actors:[{id:1,type:'Player'},{id:2,type:'NPC',subType:'Boss',gameID:133}],events});
 const match=async input=>matchLiveLog(input,{dungeon,catalog,presets:{},dungeonData:'custom'});
 const pulls=result=>result.variants[0].pulls.map(p=>({id:p.id,enemies:p.groups.flatMap(id=>result.groups[id].enemies)}));
+
+test('Stormwatch imports full active packs, including unselected candidates, and excludes same-class copies',async()=>{
+  const choice=difficultyOptions(dungeon.id).find(c=>c.variants?.some(v=>v.includes('illusions')));
+  const mixed=[...Map.groupBy(dungeon.enemies,p=>p.packId).values()].filter(pack=>
+    pack.every(p=>!p.patrolPath?.length)&&pack.some(p=>p.illusionOnly&&pack.some(q=>!q.illusionOnly&&q.id===p.id)));
+  for(const selected of [true,false]){
+    const pack=mixed.find(ps=>ps.some(p=>p.illusionOnly&&choice.illusionPlacements.includes(p.placementId)===selected));
+    const tagged=pack.find(p=>p.illusionOnly);
+    for(const [variant,kinds] of choice.variants.entries()){
+      const active=kinds.includes('illusions');
+      const members=pack.filter(p=>active||!p.illusionOnly);
+      const input=log([]);
+      input.fight.difficultyLevel=choice.value;
+      input.fight.modifiers=choice.variantLogIDs[variant];
+      const byType=new Map();
+      for(const p of members){
+        if(!byType.has(p.id)){
+          const actor={id:10+byType.size,type:'NPC',gameID:catalog.get(p.id).gameId};
+          input.actors.push(actor);
+          byType.set(p.id,{actor,instance:0});
+        }
+        const target=byType.get(p.id);
+        input.events.push({...event(1000,p,++target.instance),targetID:target.actor.id});
+      }
+      if(active){
+        const target=byType.get(tagged.id);
+        const copy={...event(1100,tagged,++target.instance),targetID:target.actor.id};
+        input.events.push(copy,{...copy,timestamp:1101,type:'applybuff',positionOnly:true,abilityGameID:mirrorImageEffectID});
+      }
+      const result=await match(input);
+      assert.equal(result.difficultyVariant,variant);
+      assert.deepEqual(pulls(result),[{id:'segment-1',enemies:members.map(p=>p.placementId).sort()}]);
+    }
+  }
+});
+
+test('A pack connected only through a conditional enemy can be pulled separately when the modifier is absent',async()=>{
+  const peak=correctDungeon(JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id==='Level.ID.SnowPeak'),'custom');
+  const guard=peak.enemies.find(p=>p.basePackId&&p.id==='mc-bloodguard');
+  assert.ok(peak.enemies.some(p=>p.packId===guard.packId&&p.illusionOnly));
+  const input=log([{...event(1000,guard),targetID:4}]);
+  input.actors.push({id:4,type:'NPC',gameID:catalog.get(guard.id).gameId});
+  const options={dungeon:peak,catalog,presets:{},dungeonData:'custom'};
+  assert.deepEqual(pulls(await matchLiveLog(input,options)),[{id:'segment-1',enemies:[guard.placementId]}]);
+  input.fight.modifiers=[modifierLogIDs.illusions];
+  await assert.rejects(matchLiveLog(input,options),error=>error.diagnostics?.code==='no-compatible-route');
+});
 
 test('Silken Hollow places Vexira on the lair map, imports her own pull and preserves route transfers',async()=>{
   const raw=JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id==='Level.ID.SpiderForest');
@@ -104,7 +154,8 @@ test('Low HP, repeated pulls and passive summit samples do not invent a final en
 });
 
 test('Damage after Brogg retreats does not put the final encounter ahead of intervening trash',async()=>{
-  const trash=[...Map.groupBy(dungeon.enemies,p=>p.packId).values()].find(ps=>ps.every(p=>!catalog.get(p.id).isBoss&&!p.patrolPath?.length));
+  const ordinary=dungeon.enemies.filter(p=>!p.illusionOnly);
+  const trash=[...Map.groupBy(ordinary,p=>p.packId).values()].find(ps=>ps.every(p=>!catalog.get(p.id).isBoss&&!p.patrolPath?.length));
   const input=log([
     {type:'dungeonencounterstart',timestamp:0,fight:5,encounterID:133},event(1000,bridge),
     {type:'dungeonencounterend',timestamp:5000,fight:5,encounterID:133},

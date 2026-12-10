@@ -10,7 +10,7 @@ export function compactPublicData(destination) {
   const dungeons = read('dungeons');
   const enemyIds = new Set(dungeons.flatMap(dungeon => dungeon.enemies.map(enemy => enemy.id)));
   write('dungeons', dungeons.map(dungeon => {
-    const compact = pick(dungeon, ['id', 'routeBuildId', 'name', 'requiredScore', 'timerSeconds', 'mapImages']);
+    const compact = pick(dungeon, ['id', 'routeBuildId', 'name', 'requiredScore', 'timerSeconds', 'mapImages', 'warpstones']);
     compact.mapImages = compact.mapImages.map(image => pick(image, ['id', 'name', 'path', 'width', 'height', 'gameFrame']));
     const indexes = new Map(), sharedPatrols = [];
     compact.enemies = dungeon.enemies.map(({patrolPath, mapPatrolPath, ...enemy}) => {
