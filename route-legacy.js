@@ -18,7 +18,13 @@ export async function decodeLegacyRoute(bytes,prefix,context){
   if(!dungeon)throw new Error('This dungeon is not available in the current dataset.');
   assertRouteBuild({buildId:payload[1]},dungeon);
   const mapped=prefix==='R3.';
-  const legacy=mapped?null:await legacyDictionary(dungeon,modifierPlacementIds(dungeon.id));
+  let legacy=mapped?null:await legacyDictionary(dungeon,modifierPlacementIds(dungeon.id));
+  if(legacy&&payload[2]!==legacy.fingerprint){
+    // Only accept the previous roster when its complete fingerprint matches.
+    const retired=context.retiredRoutePacks({dungeonId:dungeon.id,buildId:payload[1]});
+    const old=retired.flatMap(pack=>pack.members.map(placementId=>({placementId,packId:pack.id})));
+    if(old.length)legacy=await legacyDictionary({enemies:[...dungeon.enemies,...old]},modifierPlacementIds(dungeon.id));
+  }
   if(legacy&&payload[2]!==legacy.fingerprint)throw new Error('This route uses a different enemy dataset. Import cancelled to avoid selecting incorrect enemies.');
   return validateRoute(await expandRoute(payload,dungeons,prefix==='R2.'||mapped&&payload.length>9,mapped,false,legacy),dungeons,enemies);
 }

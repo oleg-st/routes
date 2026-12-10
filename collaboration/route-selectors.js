@@ -1,4 +1,4 @@
-import {pullColor, defaultModifiers, unpackDifficulty} from '../route-model.js';
+import {pullColor, defaultModifiers, unpackDifficulty, withoutRetiredPacks} from '../route-model.js';
 import {modifierAvailable} from '../game-scoring.js';
 import {applyDifficulty,checkDifficulty,manualAffixKinds,normalizeAffixOverrides,setManualAffix} from '../difficulty.js';
 import {visibleIds, rows, pointIds, members, canonical, readAffixOverrides} from './route-schema.js';
@@ -53,7 +53,7 @@ export function selectRoute(doc, identity) {
   for (const kind of manualAffixKinds) {
     if (overrides[kind] !== undefined) setManualAffix(route, kind, overrides[kind]);
   }
-  return meta.get('manualAffixes')===true?route:applyDifficulty(route);
+  return withoutRetiredPacks(meta.get('manualAffixes')===true?route:applyDifficulty(route));
 }
 export function canonicalRoute(doc, identity) {
   return JSON.stringify(canonical({schemaVersion: identity.schemaVersion, ...selectRoute(doc, identity)}));

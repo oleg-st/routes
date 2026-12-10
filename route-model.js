@@ -2,7 +2,7 @@ import {drawingMap} from './map-views.js';
 import {positionsBlood} from './blood.js';
 import {correctDungeon} from './data/placement-corrections.js';
 import {nonCombatBossIds} from './data/boss-encounters.js';
-import {routeDictionary,replacementMembers,encodeMembers,decodeMembers} from './data/route-dictionary.js';
+import {routeDictionary,retiredRoutePacks,replacementMembers,encodeMembers,decodeMembers} from './data/route-dictionary.js';
 import {assertRouteBuild} from './route-build.js';
 import {encodeBinaryRoute,decodeBinaryRoute} from './route-binary.js';
 import {denseRouteCandidates,decodeDenseRoute} from './route-dense.js';
@@ -284,6 +284,29 @@ export function assignEnemies(route,pullId,ids,{toggle=true}={}){
   for(const p of route.pulls)p.enemies=p.enemies.filter(id=>!chosen.has(id));
   if(!remove)pull.enemies.push(...chosen);
 }
+// Project old same-build documents onto the playable roster. Keep the original
+// pull order, notes and CRDT history, and leave unknown IDs for validation.
+export function withoutRetiredPacks(route){
+  const packs=retiredRoutePacks(route);
+  if(!packs.length)return route;
+  const removed=new Set(packs.flatMap(p=>p.members));
+  const keep=ids=>Array.isArray(ids)?ids.filter(id=>!removed.has(id)):ids;
+  const modifiers=route.modifiers&&typeof route.modifiers==='object'?{...route.modifiers}:route.modifiers;
+  for(const kind of ['ghorn','witch']){
+    const mod=modifiers?.[kind];
+    if(!mod)continue;
+    if(packs.some(p=>p.id===mod.packId)){
+      if(mod.replacedEnemies!==undefined&&(!Array.isArray(mod.replacedEnemies)||!mod.replacedEnemies.length||
+        !mod.replacedEnemies.every(id=>removed.has(id))))throw new Error('Invalid replacement enemies.');
+      modifiers[kind]={active:false,packId:null};
+      for(const id of modifierPlacementIds(route.dungeonId,kind))removed.add(id);
+    }else if(mod.replacedEnemies!==undefined)modifiers[kind]={...mod,replacedEnemies:keep(mod.replacedEnemies)};
+  }
+  const emp=modifiers?.empowered;
+  if(emp)modifiers.empowered={...emp,enemies:keep(emp.enemies)};
+  return {...route,modifiers,pulls:route.pulls.map(p=>p&&({...p,enemies:keep(p.enemies)})),
+    excluded:keep(route.excluded),priorityTargets:keep(route.priorityTargets)};
+}
 export function validateRoute(value,dungeons,enemies){
   if(!value||![1,2,3].includes(value.version))throw new Error('Unsupported format. Use a route JSON file from this planner (version 1, 2 or 3).');
   const dungeon=dungeons.find(d=>d.id===value.dungeonId);
@@ -292,6 +315,7 @@ export function validateRoute(value,dungeons,enemies){
   if(value.difficulty!==undefined||value.difficultyVariant!==undefined)checkDifficulty(dungeon.id,value.difficulty,value.difficultyVariant);
   const affixOverrides=normalizeAffixOverrides(dungeon.id,value.affixOverrides);
   if(!Array.isArray(value.pulls)||value.pulls.length>(value.version===3?10000:500))throw new Error('Invalid pull list.');
+  value=withoutRetiredPacks(value);
   const canonical=id=>id;
   const original=new Set(dungeon.enemies.map(e=>e.placementId)),known=new Set([...original,...modifierPlacementIds(dungeon.id)]),seen=new Set(),rawSeen=new Set(),pullIds=new Set();
   const modifiers=defaultModifiers();
@@ -598,7 +622,7 @@ export async function decodeRoute(text,dungeons,enemies,loadDungeon){
   catch{throw invalid();}
   if(/^R[123]\./.test(text)){
     const {decodeLegacyRoute}=await import('./route-legacy.js');
-    return decodeLegacyRoute(bytes,text.slice(0,3),{dungeons,enemies,loadDungeon,transform,expandRoute,validateRoute,modifierPlacementIds,assertRouteBuild});
+    return decodeLegacyRoute(bytes,text.slice(0,3),{dungeons,enemies,loadDungeon,transform,expandRoute,validateRoute,modifierPlacementIds,assertRouteBuild,retiredRoutePacks});
   }
   const binary=text.startsWith('R5.');
   if(binary&&!(bytes[0]>=0&&bytes[0]<=3))throw invalid();

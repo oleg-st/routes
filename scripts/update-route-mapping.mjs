@@ -24,6 +24,12 @@ for(const d of raw){
   return index;
  }
  for(const id of [...new Set(d.enemies.map(p=>p.packId).filter(Boolean))].sort())register(id,d.enemies.filter(p=>p.packId===id).map(p=>p.placementId));
+ // Keep the original tokens for links and snapshots. A split or regrouping
+ // with surviving members is not a retired pack.
+ const active=new Set(d.enemies.map(p=>p.placementId));
+ const retired=entry.packs.flatMap((p,i)=>p.members.every(index=>!active.has(entry.placements[index]))?[i]:[]);
+ if(retired.length)entry.retiredPacks=retired;
+ else delete entry.retiredPacks;
 }
 for(const [id,before]of Object.entries(initial.dungeons))for(const key of ['placements','packs']){
  if(JSON.stringify(mapping.dungeons[id][key].slice(0,before[key].length))!==JSON.stringify(before[key]))throw Error('Existing mapping was changed: '+id+' '+key);

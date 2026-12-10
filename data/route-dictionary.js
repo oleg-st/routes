@@ -1,6 +1,14 @@
 import {routeMapping} from './route-mapping.js';
 
 export const routeDictionary=id=>routeMapping.dungeons[id];
+export function retiredRoutePacks({dungeonId,buildId}){
+  const dictionary=routeDictionary(dungeonId);
+  if(buildId!==routeMapping.buildId||!dictionary?.retiredPacks)return [];
+  return dictionary.retiredPacks.map(index=>{
+    const pack=dictionary.packs[index];
+    return {id:pack.id,members:pack.members.map(i=>dictionary.placements[i])};
+  });
+}
 export function replacementMembers(dungeon,id,members){
   return members??dungeon.enemies.filter(p=>p.packId===id).map(p=>p.placementId);
 }

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {deflateRawSync} from 'node:zlib';
+import {legacyDictionary} from '../route-legacy.js';
+import {modifierPlacementIds} from '../data/modifier-spawns.js';
 import {correctDungeon} from '../data/placement-corrections.js';
 import {routeMapping} from '../data/route-mapping.js';
 import {encodeMembers,decodeMembers,routeDictionary} from '../data/route-dictionary.js';
@@ -51,14 +54,63 @@ test('Every game patrol member has a matching projected path',()=>{
 });
 
 test('Current game model includes conditional spawns and keeps Dormant actors separate',()=>{
-  assert.equal(Object.values(customDungeons).reduce((n,d)=>n+d.packs.length,0),794);
-  assert.equal(Object.values(gameDungeons).reduce((n,d)=>n+d.enemies.length,0),2176);
+  assert.equal(Object.values(customDungeons).reduce((n,d)=>n+d.packs.length,0),793);
+  assert.equal(Object.values(gameDungeons).reduce((n,d)=>n+d.enemies.length,0),2136);
   assert.equal(Object.values(gameDungeons).flatMap(d=>d.enemies.filter(p=>p.illusionOnly)).length,74);
   const dormant=Object.values(gameDungeons).flatMap(d=>d.enemies.filter(p=>p.dormant));
   assert.equal(dormant.length,87);
   for(const d of Object.values(gameDungeons))for(const p of d.enemies.filter(p=>p.dormant))assert.equal(d.enemies.filter(q=>q.packId===p.packId).length,1);
 });
 
+test('Ransack retains the original mapping but no longer offers the invalid 40-member pack',async t=>{
+  const dungeon=gameDungeons['Level.ID.VikingVillageAttack'],dictionary=routeDictionary(dungeon.id);
+  assert.deepEqual(dictionary.retiredPacks,[15]);
+  const pack=dictionary.packs[15],ids=decodeMembers(dictionary,[15]);
+  assert.equal(ids.length,40);
+  assert.equal(dungeon.enemies.length,165);
+  assert.ok(!dungeon.enemies.some(p=>ids.includes(p.placementId)));
+  const groups=[...Map.groupBy(dungeon.enemies,p=>p.packId).values()];
+  assert.equal(groups.length,63);
+  assert.equal(groups[5].length,4);
+  const live=groups[5][0],old={...dungeon,enemies:[...dungeon.enemies,...ids.map(placementId=>({...live,placementId,packId:pack.id}))]};
+  const route=newRoute(old,old.routeBuildId);
+  route.pulls[0].enemies=[...ids,live.placementId];
+  route.pulls[0].note='Keep this note';
+  route.priorityTargets=[ids[0],live.placementId];
+  route.excluded=[ids[1]];
+  route.modifiers.empowered.enemies=[ids[2]];
+  function check(view){
+    assert.deepEqual(view.pulls[0].enemies,[live.placementId]);
+    assert.equal(view.pulls[0].note,'Keep this note');
+    assert.deepEqual(view.priorityTargets,[live.placementId]);
+    assert.deepEqual(view.excluded,[]);
+    assert.deepEqual(view.modifiers.empowered.enemies,[]);
+    assert.equal(scoreRoute(view,dungeon,enemies).unknown,0);
+  }
+  check(validateRoute(route,[dungeon],enemies));
+  check(await decodeRoute(await encodeRoute(route,old),[dungeon],enemies));
+  const doc=createRouteDocument(route,{dungeon:old,enemies});
+  t.after(()=>doc.dispose());
+  const restored=restoreRouteDocument(doc.exportSnapshot(),{dungeon,enemies,role:'player'});
+  t.after(()=>restored.dispose());
+  check(restored.snapshot());
+  check(await decodeRoute(await encodeRoute(restored.snapshot(),dungeon),[dungeon],enemies));
+  assert.equal(route.pulls[0].enemies.length,41);
+  const prior=await legacyDictionary(old,modifierPlacementIds(dungeon.id));
+  const indexes=[ids[0],live.placementId].map(id=>prior.placements.indexOf(id));
+  const payload=[dungeon.id.slice(9),old.routeBuildId,prior.fingerprint,'Previous',[[indexes]]];
+  for(const prefix of ['R1.','R2.']){
+    const link=prefix+deflateRawSync(JSON.stringify(payload)).toString('base64url');
+    assert.deepEqual((await decodeRoute(link,[dungeon],enemies)).pulls[0].enemies,[live.placementId]);
+  }
+  route.modifiers.ghorn={active:true,packId:pack.id,replacedEnemies:ids};
+  route.pulls[0].enemies.push('modifier:ghorn');
+  const migrated=validateRoute(route,[dungeon],enemies);
+  check(migrated);
+  assert.deepEqual(migrated.modifiers.ghorn,{active:false,packId:null});
+  route.pulls[0].enemies.push('foreign');
+  assert.throws(()=>validateRoute(route,[dungeon],enemies),/another dataset/);
+});
 
 
 

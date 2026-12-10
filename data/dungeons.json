@@ -247498,24 +247498,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-icebitereaver",
-        "placementId": "placement-game-009cbde8-ddf53445-a00314c0-585f4c7d",
-        "gameGuid": "009cbde8-ddf53445-a00314c0-585f4c7d",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackburnmystic",
         "placementId": "placement-game-010958e4-422cc31f-9e3de3bc-f15fcd65",
         "gameGuid": "010958e4-422cc31f-9e3de3bc-f15fcd65",
@@ -247583,24 +247565,6 @@
         "mapPosition": {
           "x": 0.6699005224238261,
           "y": 0.21726411501717785
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-0b814d64-06183718-88f3a34e-28ed2eaa",
-        "gameGuid": "0b814d64-06183718-88f3a34e-28ed2eaa",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -248034,24 +247998,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-blackmistwhisperer",
-        "placementId": "placement-game-14c6efd1-52a23056-96ed5543-dc0771bb",
-        "gameGuid": "14c6efd1-52a23056-96ed5543-dc0771bb",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-cravenhiisi",
         "placementId": "placement-game-164c29f1-ace33d86-b39d6f3b-c76266a4",
         "gameGuid": "164c29f1-ace33d86-b39d6f3b-c76266a4",
@@ -248101,24 +248047,6 @@
         "mapPosition": {
           "x": 0.672779762668616,
           "y": 0.5417211362356712
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-cravenhiisi",
-        "placementId": "placement-game-18fed984-65c73239-a29562f6-73dbaee6",
-        "gameGuid": "18fed984-65c73239-a29562f6-73dbaee6",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -248191,24 +248119,6 @@
         "mapPosition": {
           "x": 0.41847829999999997,
           "y": 0.8820805542857144
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-25fa9a04-f06e38d3-970aaec5-6b72d4a6",
-        "gameGuid": "25fa9a04-f06e38d3-970aaec5-6b72d4a6",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -248304,24 +248214,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-28ef9ca9-d46f3f4b-897f2680-f9ff67c5",
-        "gameGuid": "28ef9ca9-d46f3f4b-897f2680-f9ff67c5",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-icebitepillager",
         "placementId": "placement-game-2909240b-a1d83212-87e7e455-9ade501d",
         "gameGuid": "2909240b-a1d83212-87e7e455-9ade501d",
@@ -248371,24 +248263,6 @@
         "mapPosition": {
           "x": 0.5014020767857142,
           "y": 0.782524475
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitereaver",
-        "placementId": "placement-game-2a3191df-c24b37e9-86e9e047-db0bbb9d",
-        "gameGuid": "2a3191df-c24b37e9-86e9e047-db0bbb9d",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -248448,24 +248322,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-2e551a14-7a6f326b-b3fa8d00-2c0a7514",
-        "gameGuid": "2e551a14-7a6f326b-b3fa8d00-2c0a7514",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackmistcutthroat",
         "placementId": "placement-game-304ff3ab-6c3234e2-b78f1cf0-6d8f1379",
         "gameGuid": "304ff3ab-6c3234e2-b78f1cf0-6d8f1379",
@@ -248479,24 +248335,6 @@
         "mapPosition": {
           "x": 0.4958898517857143,
           "y": 0.46032347500000004
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-318b3c55-94e8326e-aa7eb6b4-8b1704c6",
-        "gameGuid": "318b3c55-94e8326e-aa7eb6b4-8b1704c6",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -248556,24 +248394,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-38ea16ff-a5af3d0e-b4eda6df-7c672f5d",
-        "gameGuid": "38ea16ff-a5af3d0e-b4eda6df-7c672f5d",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackburnslaver",
         "placementId": "placement-game-39b7adbc-4c313d97-b94d9d2e-f1f0edfd",
         "gameGuid": "39b7adbc-4c313d97-b94d9d2e-f1f0edfd",
@@ -248623,60 +248443,6 @@
         "mapPosition": {
           "x": 0.4929221607142857,
           "y": 0.47638547500000006
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-3c97e989-21163c32-a664601b-41bd5a86",
-        "gameGuid": "3c97e989-21163c32-a664601b-41bd5a86",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-3d8e9bca-173c38fa-94c14e46-47ca959b",
-        "gameGuid": "3d8e9bca-173c38fa-94c14e46-47ca959b",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-3ec08c73-4f1c33f3-91a8d183-c1299799",
-        "gameGuid": "3ec08c73-4f1c33f3-91a8d183-c1299799",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -249290,24 +249056,6 @@
         ]
       },
       {
-        "id": "vv-icebitereaver",
-        "placementId": "placement-game-4213d13d-a2763f67-a587468b-3d2556ed",
-        "gameGuid": "4213d13d-a2763f67-a587468b-3d2556ed",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-coldbrinefiend",
         "placementId": "placement-game-439f37b8-b8003672-b52b9f72-7e54f342",
         "gameGuid": "439f37b8-b8003672-b52b9f72-7e54f342",
@@ -249597,42 +249345,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-cravenhiisi",
-        "placementId": "placement-game-5732fd50-d37d362b-b3a42a20-906b47da",
-        "gameGuid": "5732fd50-d37d362b-b3a42a20-906b47da",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-57a773ce-a4603d6e-9a66ab1a-5947308c",
-        "gameGuid": "57a773ce-a4603d6e-9a66ab1a-5947308c",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackburnslaver",
         "placementId": "placement-game-57b9f645-26a43332-81081522-568f03b5",
         "gameGuid": "57b9f645-26a43332-81081522-568f03b5",
@@ -249700,24 +249412,6 @@
         "mapPosition": {
           "x": 0.3701321142857143,
           "y": 0.24429040000000013
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-61a4254c-5e4334d6-9a1accd9-718fea72",
-        "gameGuid": "61a4254c-5e4334d6-9a1accd9-718fea72",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -250307,24 +250001,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-6765e3e9-6d99327d-873c4130-1f09d58b",
-        "gameGuid": "6765e3e9-6d99327d-873c4130-1f09d58b",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackmistcutthroat",
         "placementId": "placement-game-684046a6-24203f0f-ba64f042-79b9f3d6",
         "gameGuid": "684046a6-24203f0f-ba64f042-79b9f3d6",
@@ -250415,24 +250091,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-icebitereaver",
-        "placementId": "placement-game-6bd58d3b-388e33fc-b49428de-398631eb",
-        "gameGuid": "6bd58d3b-388e33fc-b49428de-398631eb",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackmistwhisperer",
         "placementId": "placement-game-6c9bac61-4e6239b2-d6aa2080-17cb972a",
         "gameGuid": "6c9bac61-4e6239b2-d6aa2080-17cb972a",
@@ -250464,24 +250122,6 @@
         "mapPosition": {
           "x": 0.35896534700669364,
           "y": 0.28304280363035084
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-6e46a31f-92533622-92644811-fc79da1a",
-        "gameGuid": "6e46a31f-92533622-92644811-fc79da1a",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -250590,24 +250230,6 @@
         "mapPosition": {
           "x": 0.6489010035714285,
           "y": 0.2966879571428572
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-791bfe4c-e5dc3731-9b72b4c0-fd32ee98",
-        "gameGuid": "791bfe4c-e5dc3731-9b72b4c0-fd32ee98",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -251703,24 +251325,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-87f5e631-499d319b-aa462cbc-a9b96d44",
-        "gameGuid": "87f5e631-499d319b-aa462cbc-a9b96d44",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "ic-glacialsprite",
         "placementId": "placement-game-880a438c-458f9f4b-762783a6-7e1738c6",
         "gameGuid": "880a438c-458f9f4b-762783a6-7e1738c6",
@@ -252323,24 +251927,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-cravenhiisi",
-        "placementId": "placement-game-89b360fb-0aed3676-9917ef74-32b9e93d",
-        "gameGuid": "89b360fb-0aed3676-9917ef74-32b9e93d",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-blackmistcutthroat",
         "placementId": "placement-game-8a75cc0c-46357a6d-0e8e668c-771a9def",
         "gameGuid": "8a75cc0c-46357a6d-0e8e668c-771a9def",
@@ -252486,24 +252072,6 @@
       },
       {
         "id": "vv-frenziedlooter",
-        "placementId": "placement-game-949a1f26-02993fb8-a19cd470-b5196ad9",
-        "gameGuid": "949a1f26-02993fb8-a19cd470-b5196ad9",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
         "placementId": "placement-game-94d0917d-e4b23dea-a321d042-921cb2d0",
         "gameGuid": "94d0917d-e4b23dea-a321d042-921cb2d0",
         "packId": "pack-game-718b26a906c9701196055654",
@@ -252516,24 +252084,6 @@
         "mapPosition": {
           "x": 0.5734766714285714,
           "y": 0.40482842857142864
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-9541260b-19ba3267-97c75dcf-7b82def5",
-        "gameGuid": "9541260b-19ba3267-97c75dcf-7b82def5",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -253768,24 +253318,6 @@
         "mapPosition": {
           "x": 0.3765574883111756,
           "y": 0.3740744927379289
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-9c624723-d5cd354c-af11246b-7be4ba4d",
-        "gameGuid": "9c624723-d5cd354c-af11246b-7be4ba4d",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -255669,24 +255201,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-b0da1bc7-9e4f329f-ad243dc2-dcfb88a6",
-        "gameGuid": "b0da1bc7-9e4f329f-ad243dc2-dcfb88a6",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-icebitereaver",
         "placementId": "placement-game-b19710c4-042d35ae-9250c713-3c137ca5",
         "gameGuid": "b19710c4-042d35ae-9250c713-3c137ca5",
@@ -256838,24 +256352,6 @@
       },
       {
         "id": "vv-cravenhiisi",
-        "placementId": "placement-game-b66f479e-fb973600-95bc1962-68daac52",
-        "gameGuid": "b66f479e-fb973600-95bc1962-68daac52",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-cravenhiisi",
         "placementId": "placement-game-b6764169-30203fde-9b11c9b3-7f3353b8",
         "gameGuid": "b6764169-30203fde-9b11c9b3-7f3353b8",
         "packId": "pack-game-cc4adb3fec8509a356430097",
@@ -256891,42 +256387,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-b8028b41-ba173582-bdb768a2-f54acd5f",
-        "gameGuid": "b8028b41-ba173582-bdb768a2-f54acd5f",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-b8aec3a5-a2293f39-84fd5f93-7fc07aee",
-        "gameGuid": "b8aec3a5-a2293f39-84fd5f93-7fc07aee",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-icebitepillager",
         "placementId": "placement-game-b9480054-4c9d9ae5-15174cad-bb9962c2",
         "gameGuid": "b9480054-4c9d9ae5-15174cad-bb9962c2",
@@ -256940,24 +256400,6 @@
         "mapPosition": {
           "x": 0.4227225142857143,
           "y": 0.5279541428571429
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-cravenhiisi",
-        "placementId": "placement-game-bc5bc654-767a3f1d-a0f353e3-9be484a2",
-        "gameGuid": "bc5bc654-767a3f1d-a0f353e3-9be484a2",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -257631,42 +257073,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-cf205887-ba0d30a3-a3d28d40-8cb959a8",
-        "gameGuid": "cf205887-ba0d30a3-a3d28d40-8cb959a8",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-d3f3319f-143b34d5-94d1819c-20cff2b6",
-        "gameGuid": "d3f3319f-143b34d5-94d1819c-20cff2b6",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "vv-sootstainedarsonist",
         "placementId": "placement-game-d7a9c778-9e443992-94d276a1-1f833d75",
         "gameGuid": "d7a9c778-9e443992-94d276a1-1f833d75",
@@ -257703,24 +257109,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-d8795c8e-0c203110-a14e10cb-ccef2be5",
-        "gameGuid": "d8795c8e-0c203110-a14e10cb-ccef2be5",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "ic-glacialsprite",
         "placementId": "placement-game-de21ab0b-4b3d7205-eda10fb6-d929e416",
         "gameGuid": "de21ab0b-4b3d7205-eda10fb6-d929e416",
@@ -257739,24 +257127,6 @@
         "mapPatrolPath": null
       },
       {
-        "id": "vv-sootstainedarsonist",
-        "placementId": "placement-game-de8e0943-99fa3613-92d5adb8-1b8c950a",
-        "gameGuid": "de8e0943-99fa3613-92d5adb8-1b8c950a",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
         "id": "fk-icegolem",
         "placementId": "placement-game-defb4169-cc463f4d-92e6849d-cd8b3bfc",
         "gameGuid": "defb4169-cc463f4d-92e6849d-cd8b3bfc",
@@ -257770,42 +257140,6 @@
         "mapPosition": {
           "x": 0.6115923160081325,
           "y": 0.45535671475891926
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-icebitepillager",
-        "placementId": "placement-game-df073cdb-69023387-9e0e8830-efdc1957",
-        "gameGuid": "df073cdb-69023387-9e0e8830-efdc1957",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-e0b34c8e-9f49344b-b60188b8-bb9b975f",
-        "gameGuid": "e0b34c8e-9f49344b-b60188b8-bb9b975f",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -258192,24 +257526,6 @@
         "mapPosition": {
           "x": 0.4490112857142857,
           "y": 0.6266206742857144
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-frenziedlooter",
-        "placementId": "placement-game-e30e1858-7f923175-a927cd3e-7eec4ccc",
-        "gameGuid": "e30e1858-7f923175-a927cd3e-7eec4ccc",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
@@ -259094,42 +258410,6 @@
         "mapPosition": {
           "x": 0.44940075714285715,
           "y": 0.4465872000000001
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-fd62cee6-2e773184-a0bf8ebb-d5fa07a5",
-        "gameGuid": "fd62cee6-2e773184-a0bf8ebb-d5fa07a5",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
-        },
-        "patrolPath": null,
-        "mapPatrolPath": null
-      },
-      {
-        "id": "vv-blackmistcutthroat",
-        "placementId": "placement-game-ffb0ed96-527a3cbe-84671482-d5a2ef7a",
-        "gameGuid": "ffb0ed96-527a3cbe-84671482-d5a2ef7a",
-        "packId": "pack-game-47da3d2d3892bb18b0cac197",
-        "mapImageId": "Level.ID.VikingVillageAttack:T_Map_VV_Market",
-        "worldPosition": {
-          "x": 0,
-          "y": 0,
-          "z": 96
-        },
-        "mapPosition": {
-          "x": 0.2715444142857143,
-          "y": 0.7934666857142858
         },
         "patrolPath": null,
         "mapPatrolPath": null
