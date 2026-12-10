@@ -576,20 +576,28 @@ function renderBloodTowers(){
 function mapWarpstones(unit){
   if(!activeDifficultyModifiers(route).includes('warpstones'))return [];
   const markers=[];
-  // Keep the number legible without letting the diamond grow across a pack at high zoom.
-  const size=Math.min(mapLayer.width/1400,2*unit);
+  // Fit the highlighted oval inside the original marker's 24-unit height.
+  const size=.75*Math.min(mapLayer.width/1400,2*unit);
   for(const [index,pair] of (dungeon.warpstones??[]).entries()){
     for(const [end,stone] of pair.entries()){
       if(!onMap(stone,mapLayer))continue;
       markers.push({
         id:`warpstone:${index}:${end}`,number:index+1,point:mapCoordinates(stone,mapLayer),
-        size,radius:13.5*size+2*unit,maxDisplacement:0
+        size,radius:14*size+2*unit,maxDisplacement:0
       });
     }
   }
+  // Separate overlapping portals first, then keep them fixed while laying out mobs.
+  // Scaling each axis by the halo radius lets the circle solver handle ellipses.
+  const rx=11*size,ry=16*size;
+  const centers=separateMarkerCenters(markers.map(({id,point:[x,y]})=>({id,point:[x/rx,y/ry],radius:1})));
+  for(const marker of markers){
+    const [x,y]=centers.get(marker.id);
+    marker.point=[x*rx,y*ry];
+  }
   return markers;
 }
-function renderCampfires(warpstones){
+function renderCampfires(){
   const root=$('#campfires');root.replaceChildren();
   // Fixed map units: both position and size follow the map's zoom and pan.
   const size=mapLayer.width*16/1400;
@@ -597,12 +605,30 @@ function renderCampfires(warpstones){
     const g=svg('g',{'data-campfire':id,transform:`translate(${x} ${y})`,role:'img','aria-label':'Campfire','pointer-events':'none'});
     g.append(svg('title',{},'Campfire'),svg('image',{href:'images/pois/bonfire.avif',x:-size/2,y:-size/2,width:size,height:size}));root.append(g);
   }
-  for(const {number,point:[x,y],size:stoneSize} of warpstones){
-    const label='Greater Warpstones · Pair '+number;
-    const marker=svg('g',{'data-warpstone':number,transform:`translate(${x} ${y}) scale(${stoneSize})`,role:'img','aria-label':label,'pointer-events':'none'});
-    marker.append(svg('title',{},label),svg('path',{d:'M0 -12 9 0 0 12 -9 0Z',fill:'#281746',stroke:'#d7b3ff','stroke-width':1.8}),
-      svg('text',{'text-anchor':'middle',y:4,fill:'#fff','font-size':11,'font-weight':800},String(number)));
-    root.append(marker);
+}
+function renderWarpstones(stones){
+  const root=$('#warpstone-markers');root.replaceChildren();
+  if(!stones.length)return;
+  for(const [number,ends] of Map.groupBy(stones,stone=>stone.number)){
+    const pair=svg('g',{class:'warpstone-pair','pointer-events':'none'});
+    if(ends.length===2){
+      const [{point:[x1,y1]},{point:[x2,y2]}]=ends;
+      pair.append(svg('line',{class:'warpstone-link',x1,y1,x2,y2,'vector-effect':'non-scaling-stroke'}));
+    }
+    for(const {point:[x,y],size} of ends){
+      const marker=svg('g',{'data-warpstone':number,transform:`translate(${x} ${y}) scale(${size})`,
+        role:'img',tabindex:0,'aria-label':'Greater Warpstones · Pair '+number});
+      marker.append(
+        svg('ellipse',{class:'warpstone-aura',rx:13,ry:17.5,fill:'url(#warpstone-glow)'}),
+        svg('ellipse',{class:'warpstone-highlight',rx:10.5,ry:15.5}),
+        svg('ellipse',{rx:8,ry:13,fill:'#250833',stroke:'#39065b','stroke-width':2}),
+        svg('ellipse',{class:'warpstone-rim',rx:7.6,ry:12.5,fill:'url(#warpstone-depth)',stroke:'url(#warpstone-light)','stroke-width':1.8}),
+        svg('text',{'text-anchor':'middle',y:4.5,fill:'#fff','font-size':13,'font-weight':800},String(number)),
+        svg('ellipse',{class:'warpstone-hit',rx:10,ry:14,fill:'transparent','pointer-events':'all'})
+      );
+      pair.append(marker);
+    }
+    root.append(pair);
   }
 }
 function renderMapStart(unit){
@@ -690,7 +716,8 @@ function renderMap({zoomOnly=false}={}){
   zoomOnly=zoomOnly&&sorted.length===markerGeometry.size&&sorted.every(p=>markerGeometry.has(p.placementId));
   if(zoomOnly)resizeMapStart(unit);
   else{renderMapStart(unit);renderBloodTowers();}
-  if(!zoomOnly||warpstones.length)renderCampfires(warpstones);
+  if(!zoomOnly)renderCampfires();
+  if(!zoomOnly||warpstones.length)renderWarpstones(warpstones);
   let trailRoot=$('#log-movement');
   if(!trailRoot){trailRoot=svg('g',{id:'log-movement','pointer-events':'none','aria-label':'Approximate party movement'});$('#markers').before(trailRoot);}
   if(!zoomOnly)trailRoot.replaceChildren();
@@ -949,7 +976,8 @@ function showScoreInfo(){
     <p>Kill score rounds up per enemy after modifiers. Replaced enemies and Chicken targets contribute zero.</p>
     <p>Empowered multiplies kill score by ${gameServiceRules.empoweredScoreMultiplier}. Empowered and Stone Skin add health independently, with bonus scaling capped at difficulty ${gameServiceRules.modifierDifficultyCap}. Ultimatum increases boss health. The inspector, HP totals and pack efficiency use the selected difficulty.</p>
     <p>Choosing a difficulty or variant applies its affixes. Use the map toolbar to override them. A + marks a manually enabled affix and a − marks a disabled one. Choosing another difficulty resets these overrides.</p>
-    <p>With Beguiler’s Presence, filled diamonds mark four predicted targets with reduced health. Hollow diamonds mark possible targets until you choose a difficulty. Mirror Images grant zero kill score. Matching numbers mark the two ends of each Greater Warpstone pair.</p>
+    <p>With Beguiler’s Presence, filled diamonds mark four predicted targets with reduced health. Hollow diamonds mark possible targets until you choose a difficulty. Mirror Images grant zero kill score.</p>
+    <p>Greater Warpstones are purple portals with matching numbers. Hover over either portal to highlight both ends of the pair.</p>
     <p>Shadow Lord uses cumulative kill score and rounded percentage thresholds. Ghorn and Witch contribute to orb generation. Every ${gameServiceRules.shadowOrbsPerLord} collected orbs can summon an Emissary.</p>
     <p class="muted">Orb totals assume successful pickups and spawns. Total route HP includes selected bosses and summoned Emissaries. Chicken targets use their own health and affix eligibility. Minimum group DPS divides total HP by the full dungeon timer, with no allowance for travel. Shadow Lord completion also requires defeating the summoned Emissaries.</p>`);
 }

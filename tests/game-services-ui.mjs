@@ -43,6 +43,19 @@ try{
    assert.equal(await button.isVisible(),available,d.name+' '+kind+' visibility');
    assert.equal(await button.isEnabled(),available,d.name+' '+kind+' availability');
   }
+  if(d.warpstones?.length){
+   const toggle=page.locator('#warpstones');
+   await toggle.click();
+   // Nearby portals from different pairs in Wyrmheart need separate hover targets.
+   const hits=page.locator('.warpstone-hit');
+   assert.equal(await hits.count(),d.warpstones.length*2,d.name);
+   assert.ok(await hits.evaluateAll(ends=>ends.every(end=>{
+    const {x,y,width,height}=end.getBoundingClientRect();
+    return height>width&&document.elementFromPoint(x+width/2,y+height/2)===end;
+   })),d.name+' portal centers are independently reachable');
+   await page.locator('#undo').click();
+   assert.equal(await hits.count(),0);
+  }
   if(modifierAvailable(d.id,'shadow')){
    await selectAffix(page,'shadow');assert.equal(await page.locator('#shadow').getAttribute('aria-pressed'),'true');
    await page.locator('#undo').click();

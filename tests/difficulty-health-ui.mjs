@@ -125,19 +125,40 @@ try{
   await page.locator('#difficulty').selectOption({label:'E31'});
   const after=await ratings();let compared=0;
   // The second Warpstone used to be covered by the nearby Nomad pack.
-  const stonesInSands=page.locator('[data-warpstone] path');
+  const stonesInSands=page.locator('g[data-warpstone] ellipse.warpstone-rim');
   assert.equal(await stonesInSands.count(),4);
   const clearance=()=>stonesInSands.evaluateAll(stones=>{
     const circle=el=>{
       const rect=el.getBoundingClientRect();
-      return {x:rect.x+rect.width/2,y:rect.y+rect.height/2,r:rect.height/2};
+      return {x:rect.x+rect.width/2,y:rect.y+rect.height/2,r:Math.max(rect.width,rect.height)/2};
     };
     const enemies=[...document.querySelectorAll('#markers .mob-ring')].map(circle);
     return Math.min(...stones.map(circle).flatMap(stone=>enemies.map(mob=>
       Math.hypot(mob.x-stone.x,mob.y-stone.y)-mob.r-stone.r)));
   });
   assert.ok(await clearance()>0,'Warpstone numbers are clear of portraits at overview zoom');
-  const stoneTwo=await stonesInSands.nth(2).boundingBox();
+  const pairs=page.locator('g.warpstone-pair');
+  assert.equal(await pairs.count(),2);
+  const pairTwo=pairs.filter({has:page.locator('g[data-warpstone="2"]')});
+  assert.equal(await pairTwo.count(),1);
+  const endpoints=pairTwo.locator('g[data-warpstone="2"] ellipse.warpstone-hit');
+  assert.equal(await endpoints.count(),2);
+  const expectHighlights=active=>page.waitForFunction(active=>{
+    const pairs=[...document.querySelectorAll('g.warpstone-pair')];
+    return pairs.length===2&&pairs.every(pair=>{
+      const ends=[...pair.querySelectorAll('g[data-warpstone]')];
+      const opacity=ends[0]?.dataset.warpstone===active?'1':'0';
+      const matches=el=>el&&getComputedStyle(el).opacity===opacity&&getComputedStyle(el).stroke!=='none';
+      return ends.length===2&&matches(pair.querySelector('line.warpstone-link'))&&
+        ends.every(end=>matches(end.querySelector('ellipse.warpstone-highlight')));
+    });
+  },active);
+  await page.mouse.move(0,0);await expectHighlights(null);
+  for(const endpoint of await endpoints.all()){
+    await endpoint.hover();await expectHighlights('2');
+    await page.mouse.move(0,0);await expectHighlights(null);
+  }
+  const stoneTwo=await pairTwo.locator('ellipse.warpstone-rim').first().boundingBox();
   await page.locator('#map').dispatchEvent('wheel',{clientX:stoneTwo.x,clientY:stoneTwo.y,deltaY:-600});
   assert.ok(await clearance()>0,'Warpstone numbers stay clear of portraits while zooming');
   await page.locator('#map').press('f');
