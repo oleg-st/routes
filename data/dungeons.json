@@ -18926,7 +18926,8 @@
           "mapPosition": {
             "x": 0.5812386593333335,
             "y": 0.6772751066666667
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_End",
@@ -18938,7 +18939,8 @@
           "mapPosition": {
             "x": 0.40943986792452836,
             "y": 0.7118513773584906
-          }
+          },
+          "color": "purple"
         }
       ],
       [
@@ -18952,7 +18954,8 @@
           "mapPosition": {
             "x": 0.5837249450000002,
             "y": 0.22800814533333333
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.DesertDunes:T_Map_DesertDunes_End",
@@ -18964,7 +18967,8 @@
           "mapPosition": {
             "x": 0.48091103773584915,
             "y": 0.5081768490566038
-          }
+          },
+          "color": "red"
         }
       ]
     ],
@@ -38822,7 +38826,8 @@
           "mapPosition": {
             "x": 0.575262537037037,
             "y": 0.824801851851852
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
@@ -38834,7 +38839,8 @@
           "mapPosition": {
             "x": 0.423688462962963,
             "y": 0.6342462962962964
-          }
+          },
+          "color": "yellow"
         }
       ],
       [
@@ -38848,7 +38854,8 @@
           "mapPosition": {
             "x": 0.3767440185185185,
             "y": 0.5472092592592593
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.ElfMines:T_Map_EM_Global",
@@ -38860,7 +38867,8 @@
           "mapPosition": {
             "x": 0.4981901111111111,
             "y": 0.23239174074074065
-          }
+          },
+          "color": "purple"
         }
       ]
     ],
@@ -63085,7 +63093,8 @@
           "mapPosition": {
             "x": 0.40636612613636364,
             "y": 0.8537259090743434
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.IceCave:T_Map_IceCave_Ending",
@@ -63097,7 +63106,8 @@
           "mapPosition": {
             "x": 0.5328087102272727,
             "y": 0.5843436363636361
-          }
+          },
+          "color": "red"
         }
       ],
       [
@@ -63111,7 +63121,8 @@
           "mapPosition": {
             "x": 0.4770708318032787,
             "y": 0.47097432786885257
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.IceCave:T_Map_IceCave_StartArea",
@@ -63123,7 +63134,8 @@
           "mapPosition": {
             "x": 0.5825130213114754,
             "y": 0.21520373770491827
-          }
+          },
+          "color": "purple"
         }
       ],
       [
@@ -63137,7 +63149,8 @@
           "mapPosition": {
             "x": 0.5244996603977273,
             "y": 0.5661615290909089
-          }
+          },
+          "color": "blue"
         },
         {
           "mapImageId": "Level.ID.IceCave:T_Map_IceCave_Ending",
@@ -63149,7 +63162,8 @@
           "mapPosition": {
             "x": 0.4550413943181818,
             "y": 0.6999772272727269
-          }
+          },
+          "color": "blue"
         }
       ],
       [
@@ -63163,7 +63177,8 @@
           "mapPosition": {
             "x": 0.4819670868852459,
             "y": 0.44501134432227035
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.IceCave:T_Map_IceCave_Ending",
@@ -63175,7 +63190,8 @@
           "mapPosition": {
             "x": 0.3632617568181818,
             "y": 0.8214214999999997
-          }
+          },
+          "color": "yellow"
         }
       ]
     ],
@@ -74779,7 +74795,8 @@
           "mapPosition": {
             "x": 0.46712453125000003,
             "y": 0.4592225541666667
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.MythicForest:T_Map_MythicForest_Global",
@@ -74791,7 +74808,8 @@
           "mapPosition": {
             "x": 0.4249718541666667,
             "y": 0.33248459583333334
-          }
+          },
+          "color": "yellow"
         }
       ],
       [
@@ -74805,7 +74823,8 @@
           "mapPosition": {
             "x": 0.3929371875,
             "y": 0.5401831791666667
-          }
+          },
+          "color": "blue"
         },
         {
           "mapImageId": "Level.ID.MythicForest:T_Map_MythicForest_Global",
@@ -74817,7 +74836,8 @@
           "mapPosition": {
             "x": 0.5935828645833333,
             "y": 0.3058892208333333
-          }
+          },
+          "color": "blue"
         }
       ],
       [
@@ -74831,7 +74851,8 @@
           "mapPosition": {
             "x": 0.30483286458333336,
             "y": 0.07776422083333334
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.MythicForest:T_Map_MythicForest_Global",
@@ -74843,7 +74864,8 @@
           "mapPosition": {
             "x": 0.5372503125,
             "y": 0.0813663458333333
-          }
+          },
+          "color": "red"
         }
       ]
     ],
@@ -105039,7 +105061,8 @@
           "mapPosition": {
             "x": 0.4868059415305181,
             "y": 0.5181046407008205
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.NightPatrol:T_Map_Nightpatrol_02",
@@ -105051,7 +105074,8 @@
           "mapPosition": {
             "x": 0.47990618540906027,
             "y": 0.30881715890278516
-          }
+          },
+          "color": "yellow"
         }
       ],
       [
@@ -105065,7 +105089,8 @@
           "mapPosition": {
             "x": 0.3001053709677419,
             "y": 0.320054935483871
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.NightPatrol:T_Map_Nightpatrol_02",
@@ -105077,7 +105102,8 @@
           "mapPosition": {
             "x": 0.4588174137931034,
             "y": 0.6864328793103449
-          }
+          },
+          "color": "red"
         }
       ],
       [
@@ -105091,7 +105117,8 @@
           "mapPosition": {
             "x": 0.42300859677419356,
             "y": 0.23134525806451617
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.NightPatrol:T_Map_NightPatrol",
@@ -105103,7 +105130,8 @@
           "mapPosition": {
             "x": 0.33566179032258064,
             "y": 0.5308933793548388
-          }
+          },
+          "color": "purple"
         }
       ]
     ],
@@ -166875,7 +166903,8 @@
           "mapPosition": {
             "x": 0.35188243373973277,
             "y": 0.630588972375
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.ShipGraveyard:T_Map_ShipGraveyard_01",
@@ -166887,7 +166916,8 @@
           "mapPosition": {
             "x": 0.64978743375,
             "y": 0.6453026459999999
-          }
+          },
+          "color": "purple"
         }
       ],
       [
@@ -166901,7 +166931,8 @@
           "mapPosition": {
             "x": 0.5044516633125,
             "y": 0.29476329025
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.ShipGraveyard:T_Map_ShipGraveyard_01",
@@ -166913,7 +166944,8 @@
           "mapPosition": {
             "x": 0.516869455,
             "y": 0.554353175
-          }
+          },
+          "color": "red"
         }
       ],
       [
@@ -166927,7 +166959,8 @@
           "mapPosition": {
             "x": 0.3606311197,
             "y": 0.8045519725
-          }
+          },
+          "color": "blue"
         },
         {
           "mapImageId": "Level.ID.ShipGraveyard:T_Map_ShipGraveyard_01",
@@ -166939,7 +166972,8 @@
           "mapPosition": {
             "x": 0.60700222875,
             "y": 0.8573821899999999
-          }
+          },
+          "color": "blue"
         }
       ]
     ],
@@ -178182,7 +178216,8 @@
           "mapPosition": {
             "x": 0.781883009295641,
             "y": 0.6240008456331949
-          }
+          },
+          "color": "blue"
         },
         {
           "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
@@ -178194,7 +178229,8 @@
           "mapPosition": {
             "x": 0.4750346829559295,
             "y": 0.46809312431855604
-          }
+          },
+          "color": "blue"
         }
       ],
       [
@@ -178208,7 +178244,8 @@
           "mapPosition": {
             "x": 0.8298926642762003,
             "y": 0.4603442480686169
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.SnowPeak:T_SP_Map_global_01",
@@ -178220,7 +178257,8 @@
           "mapPosition": {
             "x": 0.5230445970046378,
             "y": 0.29361345493903734
-          }
+          },
+          "color": "purple"
         }
       ]
     ],
@@ -198552,7 +198590,8 @@
           "mapPosition": {
             "x": 0.430774748245614,
             "y": 0.652800798245614
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
@@ -198564,7 +198603,8 @@
           "mapPosition": {
             "x": 0.5671782570175439,
             "y": 0.5813972894736842
-          }
+          },
+          "color": "purple"
         }
       ],
       [
@@ -198578,7 +198618,8 @@
           "mapPosition": {
             "x": 0.5321481122807018,
             "y": 0.9609833070175439
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.SpiderForest:T_Map_SF_01",
@@ -198590,7 +198631,8 @@
           "mapPosition": {
             "x": 0.48988034905030026,
             "y": 0.11691003706089217
-          }
+          },
+          "color": "red"
         }
       ]
     ],
@@ -207524,7 +207566,8 @@
           "mapPosition": {
             "x": 0.53740765,
             "y": 0.48268551
-          }
+          },
+          "color": "purple"
         },
         {
           "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
@@ -207536,7 +207579,8 @@
           "mapPosition": {
             "x": 0.56528265,
             "y": 0.13718550999999998
-          }
+          },
+          "color": "purple"
         }
       ],
       [
@@ -207550,7 +207594,8 @@
           "mapPosition": {
             "x": 0.49842469793342825,
             "y": 0.3251909618666722
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
@@ -207562,7 +207607,8 @@
           "mapPosition": {
             "x": 0.4890950648700258,
             "y": 0.40154348537504786
-          }
+          },
+          "color": "yellow"
         }
       ],
       [
@@ -207576,7 +207622,8 @@
           "mapPosition": {
             "x": 0.44859577250000005,
             "y": 0.11459458499999996
-          }
+          },
+          "color": "green"
         },
         {
           "mapImageId": "Level.ID.TreeVillage:T_TreeVillage_Global",
@@ -207588,7 +207635,8 @@
           "mapPosition": {
             "x": 0.4141829415522347,
             "y": 0.06303516510674753
-          }
+          },
+          "color": "green"
         }
       ]
     ],
@@ -221914,7 +221962,8 @@
           "mapPosition": {
             "x": 0.5611191836363636,
             "y": 0.4013313772727273
-          }
+          },
+          "color": "yellow"
         },
         {
           "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
@@ -221926,7 +221975,8 @@
           "mapPosition": {
             "x": 0.41543736545454546,
             "y": 0.26519501363636366
-          }
+          },
+          "color": "yellow"
         }
       ],
       [
@@ -221940,7 +221990,8 @@
           "mapPosition": {
             "x": 0.5879627958652575,
             "y": 0.6329857754398573
-          }
+          },
+          "color": "green"
         },
         {
           "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
@@ -221952,7 +222003,8 @@
           "mapPosition": {
             "x": 0.4254574630771572,
             "y": 0.6399899882616139
-          }
+          },
+          "color": "green"
         }
       ],
       [
@@ -221966,7 +222018,8 @@
           "mapPosition": {
             "x": 0.4990293438636364,
             "y": 0.8416443090909091
-          }
+          },
+          "color": "red"
         },
         {
           "mapImageId": "Level.ID.UrrakMarkets:T_Map_UrrakMarkets_Global",
@@ -221978,7 +222031,8 @@
           "mapPosition": {
             "x": 0.4925408045926267,
             "y": 0.1668609918811693
-          }
+          },
+          "color": "red"
         }
       ]
     ],

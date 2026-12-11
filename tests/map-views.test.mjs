@@ -107,8 +107,14 @@ test('Warpstone pairs project both endpoints onto their own floor and every over
   assert.ok(active.length>0);
   for(const dungeon of active){
     const views=mapViews(dungeon);
+    const colors=new Set();
     for(const pair of dungeon.warpstones){
       assert.equal(pair.length,2,dungeon.name);
+      const color=pair[0].color;
+      assert.ok(['red','purple','blue','green','yellow'].includes(color),dungeon.name);
+      assert.equal(pair[1].color,color,dungeon.name+' paired colors');
+      assert.ok(!colors.has(color),dungeon.name+' distinct pair colors');
+      colors.add(color);
       assert.notDeepEqual(pair[0].worldPosition,pair[1].worldPosition,dungeon.name);
       for(const stone of pair){
         assert.ok(dungeon.mapImages.some(m=>m.id===stone.mapImageId),dungeon.name);

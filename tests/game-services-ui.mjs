@@ -49,6 +49,13 @@ try{
    // Nearby portals from different pairs in Wyrmheart need separate hover targets.
    const hits=page.locator('.warpstone-hit');
    assert.equal(await hits.count(),d.warpstones.length*2,d.name);
+   const pairs=await page.locator('.warpstone-pair').evaluateAll(groups=>groups.map(group=>({
+    color:group.dataset.color,link:getComputedStyle(group.querySelector('.warpstone-link')).stroke,
+    rims:[...group.querySelectorAll('.warpstone-rim')].map(rim=>getComputedStyle(rim).stroke),
+   })));
+   assert.deepEqual(pairs.map(p=>p.color),d.warpstones.map(([stone])=>stone.color),d.name);
+   assert.equal(new Set(pairs.map(p=>p.link)).size,pairs.length,d.name+' distinct portal colors');
+   for(const {link,rims} of pairs)assert.deepEqual(rims,[link,link],d.name+' matching rims and link');
    assert.ok(await hits.evaluateAll(ends=>ends.every(end=>{
     const {x,y,width,height}=end.getBoundingClientRect();
     return height>width&&document.elementFromPoint(x+width/2,y+height/2)===end;

@@ -21,23 +21,21 @@
         <defs>
           <clipPath id="mob-portrait-clip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
           <radialGradient id="warpstone-depth">
-            <stop offset="0" stop-color="#080213"/>
-            <stop offset=".6" stop-color="#16052d"/>
-            <stop offset=".86" stop-color="#440771"/>
-            <stop offset="1" stop-color="#a321e3"/>
+            <stop offset="0" stop-color="#050714"/>
+            <stop offset=".57" stop-color="#060918" stop-opacity=".95"/>
+            <stop offset=".82" stop-color="#050717" stop-opacity=".7"/>
+            <stop offset="1" stop-color="#040715" stop-opacity=".15"/>
           </radialGradient>
           <linearGradient id="warpstone-light" x1=".2" y1="0" x2=".8" y2="1">
-            <stop stop-color="#f9caff"/>
-            <stop offset=".25" stop-color="#d05bff"/>
-            <stop offset=".51" stop-color="#9e42ff"/>
-            <stop offset=".79" stop-color="#f58aff"/>
-            <stop offset="1" stop-color="#b968ff"/>
+            <stop stop-color="#fff" stop-opacity=".9"/>
+            <stop offset=".28" stop-color="#fff" stop-opacity=".1"/>
+            <stop offset=".52" stop-color="#fff" stop-opacity="0"/>
+            <stop offset=".82" stop-color="#fff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#fff" stop-opacity=".15"/>
           </linearGradient>
-          <radialGradient id="warpstone-glow">
-            <stop offset=".35" stop-color="#cd36ff"/>
-            <stop offset=".62" stop-color="#a50bff" stop-opacity=".8"/>
-            <stop offset="1" stop-color="#8000ff" stop-opacity="0"/>
-          </radialGradient>
+          <filter id="warpstone-glow" x="-40%" y="-30%" width="180%" height="160%">
+            <feGaussianBlur stdDeviation="2.1"/>
+          </filter>
         </defs>
         <image id="map-image"/><g id="pull-outlines"></g><g id="patrols"></g><g id="campfires"></g><g id="warpstone-markers"></g><g id="blood-towers" pointer-events="none"></g><g id="markers"></g><g id="pack-labels"></g><g id="pack-efficiency" pointer-events="none"></g><g id="pack-health" pointer-events="none"></g><g id="draft"></g><g id="pull-labels" pointer-events="none"></g><g id="status-badges"></g><g id="drawings"></g><g id="map-start" pointer-events="none"></g>
       </svg>
