@@ -4,7 +4,7 @@ import {placementDistance} from './placement-geometry.js';
 import {minimumAssignment,hasCompatibleAssignment,hasRequiredAssignment} from './assignment.js';
 import {solveCompletePacks} from './pack-solver.js';
 import {createApproachFilter} from './approach-filter.js';
-import {withOpeningPackEvidence} from './pack-attack-evidence.js';
+import {withOpeningPackEvidence,createPackOpeningCheck} from './pack-attack-evidence.js';
 import {dormantSpawnEvidence} from './dormant-spawn-evidence.js';
 import {reverseApproachEvidence,scoreReverseApproach,compareReverseRank} from './reverse-approach.js';
 import {classifySummons} from './summon-evidence.js';
@@ -117,7 +117,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   const retainedKeys=new Set(rows.filter(r=>!skippedKeys.has(r.key)).map(r=>r.key));
   const attacks=withOpeningPackEvidence(events.filter(e=>['cast','damage'].includes(e.type)&&e.abilityGameID!==1002109&&actorByID.get(e.sourceID)?.type==='Player'&&actorByID.get(e.targetID)?.type==='NPC'&&Number.isFinite(e.sourceResources?.x)&&Number.isFinite(e.sourceResources?.y))
     .map(e=>({x:e.sourceResources.y,y:e.sourceResources.x,t:e.timestamp,key:`${e.sourceID}:1`,targetKey:encounters.key(e,'target'),type:e.type,fake:e.fake,abilityGameID:e.abilityGameID,range:config.attackRange})),
-    {packs,rows:npcRows.filter(r=>retainedKeys.has(r.key)),catalog});
+    {packs,rows:npcRows.filter(r=>retainedKeys.has(r.key)),catalog,pullSegments});
   const radiusAttempts=[];
   const step=config.aggroRadiusStep??matchingConfig.aggroRadiusStep;
   const maximum=adaptiveRadius?Math.max(config.aggroRadius,config.maxAggroRadius??matchingConfig.maxAggroRadius):config.aggroRadius;
@@ -294,6 +294,10 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
     inferredPlacements.length?'Each candidate includes one unobserved pack member by the whole-pack rule. It may instead be absent or replaced; choose only if you accept this intended-route hypothesis.':null,
     movementHypotheses.length?`Possible approach to ${[...new Set(movementHypotheses.map(h=>h.pack))].join(', ')} is estimated across gaps in the log. The actual path is unknown; review this movement hypothesis before accepting.`:null].filter(Boolean).join(' ')||null;
   const groups={},variants=[],groupByIdentity=new Map(),variantByPulls=new Map(),first=firstEngagements(events,{fightID:fight.id,actors,key:encounters.key});
+  // Only highlight openings for ordinary, complete matches. Use original NPC
+  // samples here, never coordinates borrowed from Chicken replacements.
+  const openingCheck=candidates.length>1&&!neighborRadius&&!partial&&!inferredPlacements.length&&!movementHypotheses.length?
+    createPackOpeningCheck({rows:npcRows,byType,pair,pullSegments}):null;
   const pathProximity=createPathProximity(packs,observations);
   const playerPassage=createAggroEvidence(packs,observations.filter(p=>p.type==='Player'),{buriedRadius:config.buriedRadius});
   const aggroEvidence=createAggroEvidence(packs,observations.map(p=>({...p,
@@ -301,7 +305,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   const empoweredKeys=new Set([...affixes.empowered.confirmedInstances.map(r=>r.key),...health.filter(r=>r.empoweredCandidate).map(r=>r.key)]);
   for(const [index,candidate] of candidates.entries()){
     if(index%100===0){await yieldUI();signal?.throwIfAborted();}
-    const proximity={},aggro={};
+    const proximity={},aggro={},openingGroups=[];
     const pulls=pullSegments.map(p=>({id:`segment-${p.id}`,start:(p.startTime-fight.startTime)/1000,end:(p.endTime-fight.startTime)/1000,groups:[]}));
     const packAssignments=Map.groupBy(candidate.routeAssignments,a=>packByPlacement.get(a.placementId));
     for(const [pack,as]of packAssignments){
@@ -311,6 +315,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
       const identity=JSON.stringify([members,excluded,empowered]);
       let id=groupByIdentity.get(identity);
       if(!id){id=`group-${groupByIdentity.size}`;groupByIdentity.set(identity,id);groups[id]={id,label:pack.number,enemies:members,excluded,empowered};}
+      if(openingCheck?.(pack,as,segment))openingGroups.push(id);
       proximity[id]=null;
       aggro[id]=aggroEvidence(pack.id,Math.max(pullSegments[segment-1]?.endTime??fight.startTime,time-10000),time,as.map(a=>a.key));
       const gap=as.filter(a=>a.gap).sort((a,b)=>a.gap.distance-b.gap.distance)[0]?.gap;
@@ -333,12 +338,14 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
     }
     pulls.forEach(p=>p.groups.sort());
     const routeKey=JSON.stringify(pulls),duplicate=variantByPulls.get(routeKey);
-    if(duplicate){for(const id of Object.keys(proximity)){
-      duplicate.proximity[id]=combineProximity([duplicate.proximity[id],proximity[id]]);
-      duplicate.aggro[id]=combineAggroEvidence([duplicate.aggro[id],aggro[id]]);
+    if(duplicate){
+      for(const id of Object.keys(proximity)){
+        duplicate.proximity[id]=combineProximity([duplicate.proximity[id],proximity[id]]);
+        duplicate.aggro[id]=combineAggroEvidence([duplicate.aggro[id],aggro[id]]);
+      }
+      if(openingCheck)duplicate.openingGroups=duplicate.openingGroups.filter(id=>openingGroups.includes(id));
     }
-    }
-    else{const variant={pulls,proximity,aggro};variants.push(variant);variantByPulls.set(routeKey,variant);}
+    else{const variant={pulls,proximity,aggro,...(openingCheck?{openingGroups}:{})};variants.push(variant);variantByPulls.set(routeKey,variant);}
   }
   const kept=variants[0].pulls.map((_,i)=>i).filter(i=>variants.some(v=>v.pulls[i].groups.length));
   for(const v of variants)v.pulls=kept.map((i,n)=>({...v.pulls[i],label:`Pull ${n+1}`}));
@@ -366,7 +373,8 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
     const endpoints=[u.start,u.end].map(b=>{
       const change=events.filter(e=>e.type==='mapchange'&&e.timestamp<=b.time).at(-1);
       const world={x:b.position.y,y:b.position.x},map=worldMapImage(world,dungeon,change?.mapName??'Start');
-      const point=map&&worldMapCoordinates(world,map.id,view,dungeon);
+      // Older diagnostics can contain layer coordinates but no displayable map.
+      const point=map&&view&&worldMapCoordinates(world,map.id,view,dungeon);
       return {time:b.time,world,mapName:change?.mapName??'Start',mapImageId:map?.id??null,point:point?.every(Number.isFinite)?point:null};
     });
     // Relic annotations are optional. Missing floor evidence must not discard
@@ -379,7 +387,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
       points:endpoints.map(b=>b.point),afterTime:(u.end.time-fight.startTime)/1000}];
   });
   const relicWarning=skippedRelics.length?`${skippedRelics.length} relic marker${skippedRelics.length===1?' was':'s were'} omitted because the recorded positions could not be placed reliably on the map. Add the missing portal or invisibility marker manually.`:null;
-  const fires=mapCampfires(dungeon,view);
+  const fires=view?mapCampfires(dungeon,view):[];
   for(const skip of deathSkipEncounters){
     const fire=fires.find(f=>f.id===skip.campfireID);if(!fire)continue;
     drawings.push({id:`log-death-skip-${skip.pullID}`,mapId:view.id,kind:'note',icon:'number',color:'#ffffff',

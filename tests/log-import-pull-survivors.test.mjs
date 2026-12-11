@@ -5,6 +5,7 @@ import {abandonedPullSurvivors} from '../log-import/pull-survivors.js';
 import {analyzeRouteEvents} from '../log-import/live-analysis.js';
 import {matchLiveLog} from '../log-import/live-matcher.js';
 import {newRoute,newPull,scoreRoute,encodeRoute,decodeRoute} from '../route-model.js';
+import {routeDictionary} from '../data/route-dictionary.js';
 
 function example(){
   const log={complete:true,fight:{id:1,startTime:0,endTime:10000,dungeonPulls:[{id:1,startTime:100,endTime:2000,encounterID:0}]},
@@ -76,9 +77,15 @@ test('Wraithtide video replay has 98.93% before the last Witch, without scoring 
     assert.equal(score.score,282);
     assert.equal(score.count,123);
     assert.equal(score.percent.toFixed(2),'100.36');
-    const restored=await decodeRoute(await encodeRoute(route,options.dungeon),[options.dungeon],options.catalog);
-    assert.deepEqual(restored.pulls.map(p=>p.enemies),route.pulls.map(p=>p.enemies));
-    assert.equal(scoreRoute(restored,options.dungeon,options.catalog).score,282);
+    // The saved log can still be analyzed after Wraithtide leaves the rotation.
+    // Sharing routes requires a dictionary in the currently supported build.
+    if(routeDictionary(options.dungeon.id)){
+      const restored=await decodeRoute(await encodeRoute(route,options.dungeon),[options.dungeon],options.catalog);
+      assert.deepEqual(restored.pulls.map(p=>p.enemies),route.pulls.map(p=>p.enemies));
+      assert.equal(scoreRoute(restored,options.dungeon,options.catalog).score,282);
+    }else{
+      await assert.rejects(encodeRoute(route,options.dungeon),/Unknown route mapping/);
+    }
     const lastWitches=route.pulls.at(-1).enemies.filter(id=>options.catalog.get(placements.get(id).id).gameId===107);
     assert.equal(lastWitches.length,1);
     route.pulls.at(-1).enemies=route.pulls.at(-1).enemies.filter(id=>id!==lastWitches[0]);

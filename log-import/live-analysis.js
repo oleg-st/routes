@@ -14,7 +14,8 @@ export function analyzeRouteEvents({fight,actors,events},dungeon,catalog,{key=(e
       if(side==='target'&&e.type==='death'&&!e.fake)row.deaths.push({timestamp:e.timestamp});
       const r=e[side+'Resources'];
       if(!Number.isFinite(r?.x)||!Number.isFinite(r?.y))continue;
-      const p={t:e.timestamp,x:r.x,y:r.y,hp:r.hitPoints,maxHP:r.maxHitPoints,eventType:e.type};
+      const p={t:e.timestamp,x:r.x,y:r.y,hp:r.hitPoints,maxHP:r.maxHitPoints,eventType:e.type,side};
+      if(e.fake||e.positionOnly)p.passive=true;
       const previous=row.positions.at(-1);
       if(!previous||previous.t!==p.t||previous.x!==p.x||previous.y!==p.y||previous.maxHP!==p.maxHP||previous.eventType!==p.eventType)row.positions.push(p);
     }

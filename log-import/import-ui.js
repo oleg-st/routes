@@ -16,6 +16,14 @@ const aggroBadge=o=>{
   const description=o.passage?'Living, visible player passed near this pack during the approach or this pull':'Recorded '+evidence.sources.join(' / ')+' approach before engagement';
   return `<span class="log-aggro-badge" title="${esc(description)}: ≈${Math.round(evidence.distance)} / ${evidence.range} world units. Supported in every remaining assignment for this option. Height and line of sight are unknown.">${o.passage?'player passed nearby':'within aggro'}</span>`;
 };
+const optionClass=o=>o.passage||o.aggro||o.suggestion?'log-option log-option-likely':'log-option';
+const optionHeading=o=>{
+  const opening=o.suggestion==='opening';
+  const reason=opening?'All members of this pack were first seen near their spawns or patrol paths within one second of each other.':
+    'All routes that fit the initial enemy positions agree on this choice.';
+  const suggestion=o.suggestion?`<span class="log-suggestion-badge" title="${reason}">suggested by ${opening?'positions':'composition'}</span>`:'';
+  return `<span class="log-option-heading"><strong>${esc(o.label)}</strong>${suggestion}${aggroBadge(o)}</span>`;
+};
 export function createLogImportUI({panel,showDialog,closeDialog,preview,commit,cancel,highlight,focus,frame,describe,onError,live,movement,heroes=[]}){
   let fixture,session,busy=false,lastURL='',lastReport=null,lastFightID=null;
   let movementVisible=true;
@@ -50,7 +58,7 @@ export function createLogImportUI({panel,showDialog,closeDialog,preview,commit,c
       <div class="log-review-prompt" role="status" aria-live="polite"><span class="log-review-step">Pull ${s.pullIndex+1}</span><div><strong>${s.complete?'Could not save the imported route':'Choose a pack to add'}</strong><span>${s.complete?'Retry saving or cancel the import.':`${s.remaining} compatible routes remain · Select an option below or click its enemy on the map`}</span></div></div>
       ${fixture.assumption?`<p class="muted">${esc(fixture.assumption)}</p>`:''}
       ${fixture.movementTrail?.players.length?`<div class="log-review-actions"><label title="Approximate recorded movement before and during this pull, including movement after each pack enters combat. Dotted lines connect sparse samples; long gaps and teleports are omitted."><input type="checkbox" data-log-movement ${movementVisible?'checked':''}> Party movement · approach + combat · approximate</label><span class="log-movement-legend">${fixture.movementTrail.players.map(p=>`<span><i style="background:${movementPlayerColor(p,heroes)}"></i>${esc(p.name)}</span>`).join('')}</span></div>`:''}
-      <div class="log-options">${s.options.map((o,i)=>`<div class="log-option${o.passage||o.aggro?' log-option-likely':''}"><button data-log-choice="${esc(o.id)}"><span class="log-option-number">${i+1}</span><span><span class="log-option-heading"><strong>${esc(o.label)}</strong>${aggroBadge(o)}</span><small>${esc(o.groups.length?describe(ids(o.groups)):'Continue with the enemies already selected')}</small>${modifierDetails(o)}${o.proximity?`<small class="log-proximity" title="Closest recorded position of a living, visible player during the approach and the whole pull, in world units. Invisible players and later pulls are excluded. Lines between samples and patrol paths are approximate; crossing a drawn line alone does not confirm contact.">${esc(proximityLabel(o))}</small>`:''}</span><span class="log-option-add" aria-hidden="true">＋</span></button>${o.groups.length?`<button class="log-locate" data-log-focus="${esc(o.id)}" title="Show on map" aria-label="Show ${esc(o.label)} on map">⌖</button>`:''}</div>`).join('')}</div>
+      <div class="log-options">${s.options.map((o,i)=>`<div class="${optionClass(o)}"><button data-log-choice="${esc(o.id)}"><span class="log-option-number">${i+1}</span><span>${optionHeading(o)}<small>${esc(o.groups.length?describe(ids(o.groups)):'Continue with the enemies already selected')}</small>${modifierDetails(o)}${o.proximity?`<small class="log-proximity" title="Closest recorded position of a living, visible player during the approach and the whole pull, in world units. Invisible players and later pulls are excluded. Lines between samples and patrol paths are approximate; crossing a drawn line alone does not confirm contact.">${esc(proximityLabel(o))}</small>`:''}</span><span class="log-option-add" aria-hidden="true">＋</span></button>${o.groups.length?`<button class="log-locate" data-log-focus="${esc(o.id)}" title="Show on map" aria-label="Show ${esc(o.label)} on map">⌖</button>`:''}</div>`).join('')}</div>
       ${s.complete?'<button class="primary" data-log-retry>Retry saving</button>':''}`;
     for(const b of panel.querySelectorAll('[data-log-choice]')){
       const option=s.options.find(o=>o.id===b.dataset.logChoice);
@@ -78,7 +86,7 @@ export function createLogImportUI({panel,showDialog,closeDialog,preview,commit,c
     if(options.length===1){await chooseOption(options[0].id);return;}
     if(!options.length)return;
     highlight([]);
-    showDialog('Choose pack variant',`<div class="log-options">${options.map(o=>`<div class="log-option"><button data-log-map-choice="${esc(o.id)}"><span><strong>${esc(o.label)}</strong>${[['excluded','Chicken'],['empowered','Empowered']].map(([key,label])=>{
+    showDialog('Choose pack variant',`<div class="log-options">${options.map(o=>`<div class="${optionClass(o)}"><button data-log-map-choice="${esc(o.id)}"><span>${optionHeading(o)}<small>${esc(describe(ids(o.groups)))}</small>${[['excluded','Chicken'],['empowered','Empowered']].map(([key,label])=>{
       const members=o.groups.flatMap(id=>fixture.groups[id][key]??[]);
       return `<small>${label}: ${esc(members.length?describe(members):'None')}</small>`;
     }).join('')}</span></button></div>`).join('')}</div>`);

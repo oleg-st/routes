@@ -68,6 +68,39 @@ try{
   assert.match(await page.locator('#panel').textContent(),/hypothesis/);await page.locator('[data-log-choice]').first().click();
   assert.equal(await page.evaluate(()=>window.result.saved),true);assert.equal(await page.locator('#panel').isHidden(),true);assert.deepEqual(errors,[]);
   await page.evaluate(()=>{
+    window.result={};
+    window.extraFixture={title:'Suggested packs',
+      groups:{a:{label:'G11',enemies:['a1','a2']},b:{label:'G26',enemies:['b1','b2']},
+        c:{label:'G35',enemies:['c1','c2']},d:{label:'G48',enemies:['d1','d2']}},
+      variants:[{pulls:[{groups:['a']},{groups:['c']}],openingGroups:['c']},
+        {pulls:[{groups:['a']},{groups:['d']}],openingGroups:[]},
+        {pulls:[{groups:['b']},{groups:['d']}],openingGroups:[]}]};
+    window.ui.open();
+  });await submit();
+  const checkHint=async(id,reason,remaining)=>{
+    const state=await page.evaluate(()=>window.result.preview);
+    assert.equal(state.remaining,remaining);
+    assert.equal(state.complete,false);
+    assert.equal(Object.hasOwn(state,'suggestion'),false);
+    assert.equal(state.options.find(o=>o.id===id).suggestion,reason);
+    assert.equal(await page.locator('[data-log-choice]').count(),2);
+    assert.equal(await page.locator('#panel .log-option-likely').count(),1);
+    assert.equal(await page.locator(`#panel .log-option-likely [data-log-choice="${id}"] .log-suggestion-badge`).count(),1);
+    assert.equal(await page.locator('[data-log-suggested]').count(),0);
+    assert.equal(await page.getByRole('button',{name:/Use suggested matches|Import suggested route/}).count(),0);
+    assert.equal(await page.evaluate(()=>window.result.saved),undefined);
+  };
+  await checkHint('a','composition',3);
+  await page.locator('[data-log-choice="a"]').click();
+  await checkHint('c','opening',2);
+  await page.locator('[data-log-back]').click();
+  await checkHint('a','composition',3);
+  await page.locator('[data-log-choice="a"]').click();
+  await page.locator('[data-log-choice="d"]').click();
+  assert.equal(await page.evaluate(()=>window.result.saved),true);
+  assert.deepEqual(await page.evaluate(()=>window.result.preview.pulls.map(p=>p.groups)),[['a'],['d']]);
+  assert.equal(await page.locator('#panel').isHidden(),true);
+  await page.evaluate(()=>{
     const score=d=>({minDistance:d,maxDistance:d,sources:['player'],patrol:false});
     window.extraFixture={title:'Path ranking',fightID:1,reportCode:'example',duration:10,
       movementTrail:{players:[{id:'1:1',name:'Tank',className:'Xavian'}]},
@@ -166,8 +199,8 @@ try{
         other:{label:'G37',enemies:['wolf-3'],excluded:['wolf-3'],empowered:[]},
         a:{label:'G1',enemies:['a']},b:{label:'G2',enemies:['b']}},
       variants:[
-        {pulls:[{groups:['chicken']},{groups:['a']}],proximity:{chicken:score}},
-        {pulls:[{groups:['chicken']},{groups:['b']}],proximity:{chicken:score}},
+        {pulls:[{groups:['chicken']},{groups:['a']}],proximity:{chicken:score},openingGroups:['chicken']},
+        {pulls:[{groups:['chicken']},{groups:['b']}],proximity:{chicken:score},openingGroups:['chicken']},
         {pulls:[{groups:['normal','other']},{groups:['a']}],proximity:{normal:score}},
       ]};window.ui.open();
   });await submit();
@@ -184,14 +217,19 @@ try{
   await page.locator('body').click({position:{x:0,y:0}});assert.deepEqual(await page.evaluate(()=>window.result.chickens),[]);
   await page.evaluate(()=>window.ui.choosePlacement('wolf-2'));
   assert.equal(await page.locator('[data-log-map-choice]').count(),2);
+  assert.equal(await page.locator('dialog .log-option-likely [data-log-map-choice="chicken"] .log-suggestion-badge').count(),1);
+  assert.equal(await page.locator('dialog [data-log-map-choice="normal"] .log-suggestion-badge').count(),0);
+  assert.equal(await page.locator('[data-log-suggested]').count(),0);
   assert.equal((await page.evaluate(()=>window.result.preview)).remaining,3,'ambiguous map clicks must not choose a modifier assignment');
   await page.locator('[data-log-map-choice="chicken"]').click();
   assert.equal((await page.evaluate(()=>window.result.preview)).remaining,2,'both compatible downstream routes survive');
+  assert.equal(await page.evaluate(()=>window.result.saved),false);
   assert.equal(await page.locator('[data-log-choice]').count(),2);
   assert.doesNotMatch(await page.locator('#panel .log-options').textContent(),/Chickenized|Empowered/,'unmodified choices stay concise');
   await page.locator('[data-log-back]').click();
   assert.match(await chicken.textContent(),/Chickenized: 1 enemies/);
-  await normal.click();
+  await page.evaluate(()=>window.ui.choosePlacement('wolf-2'));
+  await page.locator('[data-log-map-choice="normal"]').click();
   assert.equal(await page.evaluate(()=>window.result.saved),true);
   assert.deepEqual((await page.evaluate(()=>window.result.preview)).pulls[0].groups,['normal','other']);
   assert.deepEqual(errors,[]);
