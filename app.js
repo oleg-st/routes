@@ -78,8 +78,15 @@ const dungeonDataMode='custom';
 let store={drafts:{},saved:[],lastDungeon:null};
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),4500);}
 function canEdit(){return !logPreview&&!routeBusy&&!roomTransition&&(!roomSession||roomSession.document&&!roomSession.state().full&&!roomSession.state().kicked&&!roomSession.state().switching)&&routeDocument?.role==='player';}
-function storageStatus({state,error}){const label=$('#storage-status');label.textContent=state==='saved'?'':state==='saving'?'Saving…':'Save failed · click to retry';label.dataset.state=state;label.title=error?.message||'Route Together · browser storage';}
-async function persist(){try{await routeBinding?.flush();}catch(error){toast('Unable to save: '+error.message);throw error;}}
+const creatorOnly='Only the room creator can change the shared route.';
+function canLoadRoute(){return !logPreview&&!routeBusy&&!roomTransition&&(roomSession?roomSession.state().canChangeDungeon:routeDocument?.role==='player');}
+function storageStatus({state,error}){
+  const label=$('#storage-status');
+  const preview=roomSession?'Import preview · only visible to you':'Import preview · not saved yet';
+  label.textContent=state==='error'?'Save failed · click to retry':logPreview?preview:state==='saving'?'Saving…':'';
+  label.dataset.state=state;label.title=error?.message||'Route Together · browser storage';
+}
+async function persist(){try{await (roomSession?.binding??routeBinding)?.flush();}catch(error){toast('Unable to save: '+error.message);throw error;}}
 function refreshRoute(){route=routeDocument.snapshot();repairSelection();render();}
 function change(commands){if(!canEdit())return false;if(Array.isArray(commands)&&!commands.length)return true;try{Array.isArray(commands)?routeDocument.executeBatch(commands):routeDocument.execute(commands);refreshRoute();return true;}catch(error){toast(error.message);return false;}}
 function undo(){if(canEdit()&&routeDocument.canUndo()){routeDocument.undo();refreshRoute();}}
@@ -199,7 +206,8 @@ function floorName(m,i){
 async function createRoute(target=dungeon){const fresh=newRoute(target,data.manifest.buildId,await routeStorage.nextName(Math.max(0,...[...store.saved,route].filter(Boolean).map(r=>Number(/^Route (\d+)$/.exec(r.name)?.[1])||0))+1));applyModifierPresets(fresh,target,data['modifier-placements']);return fresh;}
 function selectDungeon(id,imported){
   if(logPreview)return Promise.reject(new Error('Finish or cancel the log import first.'));
-  if(roomSession||roomTransition)return Promise.reject(new Error('Leave the room before opening another route.'));
+  if(roomTransition)return Promise.reject(new Error('Wait for the room to finish switching.'));
+  if(roomSession)return selectRoomRoute(id,imported);
   const operation=selectionQueue.then(()=>loadDungeon(id,imported));selectionQueue=operation.catch(()=>{});return operation;
 }
 async function loadDungeon(id,imported){
@@ -224,7 +232,8 @@ async function loadDungeon(id,imported){
 function displayRouteDocument(next,binding,{preserveMap=false}={}){
     const camera=preserveMap&&dungeon?.id===next.identity.dungeonId&&mapLayer?{id:mapLayer.id,path:mapLayer.path,view:{...view}}:null;
     routeDocument=next;routeBinding=binding;route=next.snapshot();dungeon=data.dungeons.find(d=>d.id===next.identity.dungeonId);
-    store.drafts[dungeon.id]=route.id;store.lastDungeon=dungeon.id;
+    if(!logPreview){store.drafts[dungeon.id]=route.id;store.lastDungeon=dungeon.id;}
+    $('#route-name').value=route.name;
     stopRoute=next.subscribe(event=>{if(event.origin==='import')queueMicrotask(()=>{if(routeDocument===next)refreshRoute();});});
     refreshPositions();
     routeBusy=false;
@@ -253,7 +262,8 @@ async function startRoom({code,name,classId='',role='player',config={},create=fa
       onArchive:async saved=>{await routeStorage.saveBookmark(saved);const i=store.saved.findIndex(r=>r.id===saved.id);if(i>=0)store.saved[i]=saved;else store.saved.push(saved);},
       onKicked:async()=>{if(roomSession===session){$('#dialog').close();await leaveRoom();toast('You were disconnected by the room creator.');}},
       onStorage:storageStatus,onPresence:cursors=>cursorUI?.setRemote(cursors),
-      onDocument:(doc,binding)=>{if(session&&roomSession===session){stopRoute?.();cursorUI?.clear();displayRouteDocument(doc,binding);}},
+      // The room keeps syncing its own document while the creator reviews a private log preview.
+      onDocument:(doc,binding)=>{if(session&&roomSession===session&&!logPreview){stopRoute?.();cursorUI?.clear();displayRouteDocument(doc,binding);}},
       onState:state=>{if(session&&roomSession===session){roomUI.update(state);if(routeDocument)updateRoomControls();}},
     });
     roomSession=session;roomTransition=false;roomResume={code,role,name,classId};try{sessionStorage.setItem('rt-room',JSON.stringify(roomResume));}catch{}
@@ -264,36 +274,61 @@ async function startRoom({code,name,classId='',role='player',config={},create=fa
     if(!routeDocument)await selectDungeon(previous.dungeonId,previous.routeId);throw error;
   }
 }
-async function changeDungeon(id){
-  if(!roomSession)return selectDungeon(id);
-  if(id===dungeon.id)return;
-  if(!data.dungeons.some(d=>d.id===id))throw new Error('Unknown dungeon.');
-  if(!roomSession.state().canChangeDungeon){$('#dungeon').value=dungeon.id;throw new Error('Only the room creator can change the dungeon.');}
+async function switchRoomRoute(prepare){
+  const session=roomSession;
+  if(roomTransition||!session?.state().canChangeDungeon){$('#dungeon').value=dungeon.id;throw new Error(creatorOnly);}
   roomTransition=true;updateRoomControls();
   try{
+    const packet=await prepare(session);
+    await session.switchDocument(packet);
+    toast('Route changed for everyone. The previous route was saved locally.');
+  }finally{
+    roomTransition=false;$('#dungeon').value=dungeon.id;
+    if(routeDocument&&!logPreview)render();else updateRoomControls();
+  }
+}
+async function selectRoomRoute(id,imported){
+  if((!imported&&id===dungeon.id)||imported===route.id)return;
+  await switchRoomRoute(async session=>{
+    if(typeof imported==='string'){
+      const saved=await routeStorage.load(imported);
+      if(!saved)throw new Error('Saved route data is missing.');
+      return saved;
+    }
+    if(!imported){
+      const saved=await session.savedRoute(id);
+      if(saved)return saved;
+    }
     const target=await data.loadDungeon(id);
-    let packet=await roomSession.savedRoute(id);
-    if(!packet){const next=createRouteDocument(await createRoute(target),{dungeon:target,enemies,role:'player'});try{packet=next.exportSnapshot();}finally{next.dispose();}}
-    await roomSession.switchDocument(packet);toast('Dungeon changed for everyone. The previous route was saved locally.');
-  }finally{roomTransition=false;$('#dungeon').value=dungeon.id;if(routeDocument)render();updateRoomControls();}
+    const next=createRouteDocument(imported||await createRoute(target),{dungeon:target,enemies,role:'player'});
+    try{return next.exportSnapshot();}finally{next.dispose();}
+  });
 }
 function updateRoomControls(){
-  $('#dungeon').disabled=Boolean(logPreview||roomTransition||roomSession&&!roomSession.state().canChangeDungeon);
+  const allowed=canLoadRoute();
+  $('#dungeon').disabled=!allowed;
   $('#dungeon').title=roomSession?'Only the room creator can change the dungeon. The current route is saved locally.':'';
-  for(const el of $$('#library,#new-route,#import,#import-log-button'))el.disabled=Boolean(logPreview||roomSession||roomTransition);
+  for(const el of $$('#library,#import,#import-log-button')){
+    el.disabled=!allowed;
+    el.dataset.defaultTitle??=el.title;
+    el.title=roomSession&&!allowed&&!logPreview&&!roomTransition?creatorOnly:el.dataset.defaultTitle;
+  }
+  $('#new-route').disabled=Boolean(roomSession||!canEdit());
+  $('#room-leave').disabled=roomTransition;
   for(const el of $$('#export,#share'))el.disabled=Boolean(logPreview||roomTransition||roomSession&&(!roomSession.document||roomSession.state().full));
   if(routeDocument){updateSaveButton();$('#route-name').disabled=!canEdit();$('#undo').disabled=!canEdit()||!routeDocument.canUndo();$('#redo').disabled=!canEdit()||!routeDocument.canRedo();}
 }
 async function leaveRoom(){
   if(!roomSession||roomTransition&&!roomSession.state().kicked)return;roomTransition=true;
+  if(logPreview)await logImportUI.cancelReview();
   const session=roomSession,packet=session.document?.exportSnapshot(),fallback=store.lastDungeon||dungeon.id;
-  try{await session.binding?.flush();}catch(error){if(!session.state().kicked){roomTransition=false;throw error;}}
+  try{await session.binding?.flush();}catch(error){if(!session.state().kicked){roomTransition=false;if(routeDocument)render();throw error;}}
   stopRoute?.();routeDocument=null;routeBinding=null;let leaveError;try{await session.leave();}catch(error){leaveError=error;}roomSession=null;roomTransition=false;roomResume=null;
   try{sessionStorage.removeItem('rt-room');}catch{}const url=new URL(location.href);url.hash='';window.history.replaceState(null,'',url);roomUI.update(null);
   if(packet)await selectDungeon(packet.identity.dungeonId,packet.identity.routeId);else await selectDungeon(fallback);updateRoomControls();if(leaveError)throw leaveError;
 }
 function setupRooms(){
-  cursorUI=createCursorOverlay({classes:data.heroes,map:$('#map'),getContext:()=>mapLayer&&roomSession?.document&&!roomSession.state().full?{mapLayer,dungeon}:null,onCursor:cursor=>roomSession?.setCursor(cursor)});
+  cursorUI=createCursorOverlay({classes:data.heroes,map:$('#map'),getContext:()=>!logPreview&&mapLayer&&roomSession?.document&&!roomSession.state().full?{mapLayer,dungeon}:null,onCursor:cursor=>roomSession?.setCursor(cursor)});
   roomUI=createRoomUI({showDialog,copyText:copyRouteText,onError:toast,
     classes:data.heroes,onProfile:profile=>{roomSession.updateProfile(profile);roomResume={...roomResume,...profile};try{sessionStorage.setItem('rt-room',JSON.stringify(roomResume));}catch{}},
     onCreate:({name,classId,config})=>startRoom({code:newRoomCode(),name,classId,role:'player',config,create:true}),
@@ -390,8 +425,8 @@ function render(){
   $('#route-health').hidden=!health;
   $('#route-health').innerHTML=health?'<div>HP '+hp(health.total,false)+'</div><div title="Total route HP divided by the full dungeon timer; combined group DPS, without travel time."><strong>'+formatHealth(health.dps)+'</strong> DPS</div>':'';
   $('#pull-count').textContent=route.pulls.length;$('#undo').disabled=!canEdit()||!routeDocument.canUndo();$('#redo').disabled=!canEdit()||!routeDocument.canRedo();
-  for(const el of $$('#dungeon,#library,#together,#export,#share,#delete-route'))el.disabled=!!logPreview;
-  for(const el of $$('#route-name,#add-pull,#clear-route,#new-route,#import,[data-tool]'))el.disabled=!canEdit()&&el.dataset.tool!=='select';
+  for(const el of $$('#together,#delete-route'))el.disabled=!!logPreview;
+  for(const el of $$('#route-name,#add-pull,#clear-route,[data-tool]'))el.disabled=!canEdit()&&el.dataset.tool!=='select';
   const chickens=chickenPositions().length;
   $('#route-relics').innerHTML=relicSummary(chickens);
   $('#pulls').innerHTML=route.pulls.map((p,i)=>{
@@ -1073,10 +1108,20 @@ async function removeSavedRoute(i){
   if(i<0||!canEdit())return;
   const removed=store.saved[i];await routeStorage.removeBookmark(removed.id);store.saved.splice(i,1);updateSaveButton();
   showDialog('Route removed from the library',`<p>${esc(removed.name)}</p><button id="restore-saved" class="primary">Restore route</button>`);
-  $('#restore-saved').onclick=run(async()=>{await routeStorage.saveBookmark(removed);store.saved.splice(i,0,removed);updateSaveButton();showLibrary();});
+  $('#restore-saved').onclick=run(async()=>{await routeStorage.saveBookmark(removed);store.saved.splice(i,0,removed);updateSaveButton();if(canLoadRoute())showLibrary();else $('#dialog').close();});
+}
+function showRouteDialog(title,html){
+  const notice=roomSession?'<p>Opening a route changes it for everyone in the room. Each participant keeps the previous route in their local library.</p>':'';
+  showDialog(title,notice+html);
 }
 function showLibrary(){
-  showDialog('Saved routes',store.saved.length?store.saved.map((r,i)=>`<div class="library-item"><div><strong>${esc(r.name)}</strong><small>${esc(data.dungeons.find(d=>d.id===r.dungeonId)?.name)} · ${r.pulls.length} pulls${r.shadow?' · Shadow Lord':''}</small></div><div><button data-load="${i}">Open</button><button data-remove="${i}" aria-label="Delete saved route">×</button></div></div>`).join(''):'<p class="empty-library">Your saved routes will appear here.<br>Click “Save route” below the pull list.</p>');
+  if(!canLoadRoute())return;
+  const items=store.saved.map((r,i)=>{
+    const current=roomSession&&r.id===route.id;
+    return `<div class="library-item"><div><strong>${esc(r.name)}</strong><small>${esc(data.dungeons.find(d=>d.id===r.dungeonId)?.name)} · ${r.pulls.length} pulls${r.shadow?' · Shadow Lord':''}</small></div>
+      <div><button data-load="${i}" ${current?'disabled':''}>${current?'Current':'Open'}</button><button data-remove="${i}" aria-label="Delete saved route">×</button></div></div>`;
+  }).join('');
+  showRouteDialog('Saved routes',items||'<p class="empty-library">Your saved routes will appear here.<br>Click “Save route” below the pull list.</p>');
   $$('[data-load]').forEach(b=>b.onclick=run(async()=>{const r=store.saved[Number(b.dataset.load)];await selectDungeon(r.dungeonId,r.id);$('#dialog').close();}));
   $$('[data-remove]').forEach(b=>b.onclick=run(()=>removeSavedRoute(Number(b.dataset.remove))));
 }
@@ -1099,19 +1144,22 @@ async function shareRoute(){
   }catch(err){toast('Share: '+err.message);}
 }
 async function importRouteText(text){
-  if(roomSession||roomTransition)throw new Error('Leave the room before importing a route.');
+  const session=roomSession,previous=routeDocument;
+  if(logPreview)throw new Error('Finish or cancel the log import first.');
+  if(!canLoadRoute())throw new Error(session?creatorOnly:'Finish the current operation before importing a route.');
   const incoming=await decodeRoute(text,data.dungeons,enemies,data.loadDungeon);incoming.id=uid();
-  if(!canEdit())throw new Error('Only players can import routes.');
+  if(previous!==routeDocument||session!==roomSession||!canLoadRoute())throw new Error('The active route changed. Try importing again.');
   await selectDungeon(incoming.dungeonId,incoming);
-  toast('Route imported.');
+  if(!session)toast('Route imported.');
 }
-function logPreviewRoute(fixture,state,id){
+function logPreviewRoute(fixture,state){
   if(fixture.dungeonData!==dungeonDataMode)throw new Error('Dungeon data changed. Reopen Import from log.');
   const target=data.dungeons.find(d=>d.id===fixture.dungeonID);
   if(!target)throw new Error('The log dungeon is not available in this game data.');
   const known=new Set(target.enemies.map(p=>p.placementId));
   if(Object.values(fixture.groups).some(g=>g.enemies.some(id=>!id.startsWith('modifier:')&&!known.has(id))))throw new Error('The imported route no longer matches this dungeon data. Import the log again.');
-  const next=newRoute(target,data.manifest.buildId,`${fixture.title} · #${fixture.fightID}`);next.id=id;
+  // Going back after a failed archive can leave a snapshot of the previous choice in storage.
+  const next=newRoute(target,data.manifest.buildId,`${fixture.title} · #${fixture.fightID}`);
   applyModifierPresets(next,target,data['modifier-placements']);next.shadow=fixture.shadow;
   const groups=state.pulls.flatMap(p=>p.groups.map(id=>fixture.groups[id]));
   next.modifiers.empowered={active:fixture.empowered,enemies:[...new Set([...next.modifiers.empowered.enemies,...groups.flatMap(g=>g.empowered)])]};
@@ -1133,50 +1181,60 @@ function logPreviewRoute(fixture,state,id){
   return {next,target};
 }
 async function previewLogRoute(fixture,state){
-  if(!logPreview&&!canEdit())throw new Error('Leave the room before importing a log.');
-  if(roomSession||roomTransition)throw new Error('Leave the room before importing a log.');
   await data.loadDungeon(fixture.dungeonID);
-  const id=logPreview?.id??uid(),{next,target}=logPreviewRoute(fixture,state,id);
+  if(!logPreview&&!canLoadRoute())throw new Error(roomSession?creatorOnly:'Finish the current operation before importing a log.');
+  const {next,target}=logPreviewRoute(fixture,state);
   const document=createRouteDocument(next,{dungeon:target,enemies,role:'player'});
   if(!logPreview){
     try{await persist();}catch(error){document.dispose();throw error;}
-    logPreview={id,document:routeDocument,binding:routeBinding,store:structuredClone(store),snapshot:routeDocument.snapshot()};
-    drag=null;draft=[];setTool('select',{cancel:true});
-  }else{stopRoute?.();routeDocument.dispose();}
+    logPreview={document:routeDocument,binding:routeBinding,snapshot:routeDocument.snapshot()};
+    cursorUI?.clear();drag=null;draft=[];setTool('select',{cancel:true});
+  }
+  stopRoute?.();
+  if(routeDocument!==logPreview.document)routeDocument.dispose();
   logPreview.pendingPullID=state.complete?null:next.pulls.at(-1)?.id;
   logPreview.movementTrail=fixture.movementTrail;logPreview.reviewState=state;
   logPreview.movementVisible??=true;
-  stopRoute?.();
   displayRouteDocument(document,null,{preserveMap:true});
   activePull=route.pulls.at(-1)?.id;render();
-  $('#storage-status').textContent='Import preview · not saved yet';
+  storageStatus({state:'saved'});
 }
-async function cancelLogImport(){
+function closeLogPreview(){
   if(!logPreview)return;
-  const previous=logPreview;stopRoute?.();routeDocument.dispose();logPreview=null;store=previous.store;
-  displayRouteDocument(previous.document,previous.binding);storageStatus({state:'saved'});
+  const previous=logPreview;stopRoute?.();routeDocument.dispose();logPreview=null;
+  logHighlights.clear();logChickenPreview.clear();
+  // On cancel, show the live route including edits made during review. On commit,
+  // the session already owns the replacement document and its storage binding.
+  displayRouteDocument(roomSession?.document??previous.document,roomSession?.binding??previous.binding);
+  storageStatus({state:routeBinding?.pending?'saving':'saved'});
 }
 async function commitLogImport(){
   if(!logPreview)return;
+  if(roomSession){
+    await switchRoomRoute(()=>routeDocument.exportSnapshot());
+    closeLogPreview();
+    return;
+  }
   const previous=logPreview,binding=routeStorage.bind(routeDocument,storageStatus);
   try{
     await binding.flush();
     // Keep a changed prior draft discoverable even when importing the same dungeon.
-    if(hasRouteChanges(previous.snapshot,previous.store.saved.find(r=>r.id===previous.snapshot.id))){
+    if(hasRouteChanges(previous.snapshot,store.saved.find(r=>r.id===previous.snapshot.id))){
       await routeStorage.saveBookmark(previous.snapshot);
       const index=store.saved.findIndex(r=>r.id===previous.snapshot.id);
       if(index<0)store.saved.push(previous.snapshot);else store.saved[index]=previous.snapshot;
     }
     await routeStorage.setDraft(dungeon.id,route.id);
+    store.drafts[dungeon.id]=route.id;store.lastDungeon=dungeon.id;
   }catch(error){await binding.dispose().catch(()=>{});throw error;}
   await previous.binding?.dispose();previous.document.dispose();routeBinding=binding;logPreview=null;
-  logHighlights.clear();logChickenPreview.clear();chooseFloor(0);render();
+  storageStatus({state:'saved'});logHighlights.clear();logChickenPreview.clear();chooseFloor(0);render();
 }
 function setupLogImport(){
-  logImportUI=createLogImportUI({panel:$('#log-review'),showDialog,closeDialog:()=>$('#dialog').close(),
+  logImportUI=createLogImportUI({panel:$('#log-review'),showDialog:showRouteDialog,closeDialog:()=>$('#dialog').close(),
     live:createLiveImport({data,dungeonData:()=>dungeonDataMode,persist,callback:logCallback}),
     dungeonData:()=>dungeonDataMode,
-    preview:previewLogRoute,commit:commitLogImport,cancel:cancelLogImport,
+    preview:previewLogRoute,commit:commitLogImport,cancel:closeLogPreview,
     frame:ids=>{if(ids.length)focusEnemies(ids,{fit:true,highlight:false});},
     heroes:data.heroes,movement:visible=>{if(logPreview){logPreview.movementVisible=visible;renderMap();}},
     highlight:(ids,{excluded=[]}={})=>{logHighlights=new Set(ids);logChickenPreview=new Set(excluded);renderMap();},
@@ -1185,7 +1243,7 @@ function setupLogImport(){
     onError:message=>toast('Log import: '+message)});
 }
 function showImport(){
-  showDialog('Import route','<label for="import-route-text">Paste a route string or Share link</label><textarea id="import-route-text" spellcheck="false" placeholder="Route string or Share link"></textarea><p id="import-error" role="alert" hidden></p><button id="import-route-button" class="primary">Import</button>');
+  showRouteDialog('Import route','<label for="import-route-text">Paste a route string or Share link</label><textarea id="import-route-text" spellcheck="false" placeholder="Route string or Share link"></textarea><p id="import-error" role="alert" hidden></p><button id="import-route-button" class="primary">Import</button>');
   $('#import-route-text').focus();
   $('#import-route-button').onclick=async()=>{
     const button=$('#import-route-button');button.disabled=true;
@@ -1197,6 +1255,11 @@ function showImport(){
 async function importRouteHash(){
   const hash=location.hash;
   if(!isRouteHash(hash))return;
+  // Keep the room URL even when the import fails or this participant cannot replace the route.
+  if(roomSession){
+    const url=new URL(location.href);url.hash='room='+roomSession.state().roomId;
+    window.history.replaceState(window.history.state,'',url);
+  }
   try{await importRouteText(hash);clearImportedRouteHash(hash);}catch(err){toast('Import: '+err.message);}
 }
 function clearImportedRouteHash(hash){
@@ -1296,7 +1359,7 @@ function bind(){
   }
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideChickenTooltip();});
   window.addEventListener('resize',hideChickenTooltip);
-  $('#dungeon').onchange=run(e=>changeDungeon(e.target.value));if($('#floors'))$('#floors').onclick=e=>{const b=e.target.closest('[data-floor]');if(b)chooseFloor(Number(b.dataset.floor));};
+  $('#dungeon').onchange=run(e=>selectDungeon(e.target.value));if($('#floors'))$('#floors').onclick=e=>{const b=e.target.closest('[data-floor]');if(b)chooseFloor(Number(b.dataset.floor));};
   $('#difficulty').onchange=e=>{
     hideHover();hidePullTooltip();hideChickenTooltip();
     const [level,variant]=e.target.value.split('-');
@@ -1529,7 +1592,7 @@ function bind(){
   new ResizeObserver(()=>{if(route)renderMap();}).observe($('#map-stage'));
   $('#storage-status').onclick=run(persist);
   window.addEventListener('blur',()=>{const state=drag;drag=null;if(state?.split){draft=[];suppressClick=true;renderMap();}if(state?.edit&&state.moved)commitDrag(state);map.classList.remove('dragging');});
-  window.addEventListener('beforeunload',e=>{if(routeBinding?.pending){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if((roomSession?.binding??routeBinding)?.pending){e.preventDefault();e.returnValue='';}});
 }
 async function init(){
   data=await loadData();enemies=new Map(data.enemies.map(e=>[e.id,e]));for(const [kind,name]of [['ghorn','Ghorn'],['witch','Witch']])enemies.set('modifier:'+kind,{...enemies.get(modifierStats[kind].sourceId),...modifierStats[kind],id:'modifier:'+kind,name,isBoss:false});
@@ -1554,7 +1617,7 @@ async function finishStartup({resumeRoom=true}={}){
   let resume;try{resume=JSON.parse(sessionStorage.getItem('rt-room'));}catch{}
   if(resumeRoom&&location.hash.startsWith('#room=')){const code=roomCode(location.hash);if(resume?.code===code)await startRoom({...resume,code});else openRoomHash();}
   setTool('select');
-  await logImportUI.resume();
+  if(canLoadRoute())await logImportUI.resume();
 }
 function downloadRecoveryFile(filename,text){
   const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),link=document.createElement('a');

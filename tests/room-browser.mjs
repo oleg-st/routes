@@ -1,4 +1,5 @@
 import {difficultyOptions} from '../difficulty.js';
+import {encodeRoute,newRoute,routeShareHash} from '../route-model.js';
 async function selectAffix(page,kind){const dungeon=await page.locator('#dungeon').inputValue(),current=Number(await page.locator('#difficulty').inputValue()),choice=difficultyOptions(dungeon).find(c=>c.value!==current&&c.modifiers.includes(kind));assert.ok(choice,'Available '+kind+' difficulty');await page.locator('#difficulty').selectOption(String(choice.value));}
 // Native RTCPeerConnection + Trystero in independent browser profiles.
 // Deterministic mode replaces only the Nostr relay, never the WebRTC transport.
@@ -31,6 +32,85 @@ function relay(ws){
     if(type==='CLOSE')subscriptions.delete(id);
     if(type==='EVENT'){const e=id;events.push(e);for(const [socket,subs]of sockets)for(const [sub,filters]of subs)if(filters.some(f=>matches(e,f)))socket.send(JSON.stringify(['EVENT',sub,e]));ws.send(JSON.stringify(['OK',e.id,true,'']));}
   });ws.onClose(()=>sockets.delete(ws));
+}
+async function checkRoomImports(host,guest,viewer,origin,buildId){
+  const all=[host,guest,viewer],roomHash=new URL(host.url()).hash;
+  const original=await host.locator('#route-name').inputValue(),id=await host.locator('#dungeon').inputValue();
+  const dungeon=JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id===id);
+  const hash=routeShareHash(await encodeRoute(newRoute(dungeon,buildId,'Imported route'),dungeon));
+  const shared=name=>Promise.all(all.map(p=>p.waitForFunction(value=>document.querySelector('#route-name').value===value&&document.querySelector('#room-status').dataset.sync==='synced',name)));
+  const openSaved=async name=>{
+    await host.locator('#library').click();
+    await host.locator('.library-item').filter({has:host.getByText(name,{exact:true})}).locator('[data-load]').click();
+    await host.locator('#dialog').waitFor({state:'hidden'});await shared(name);
+  };
+  for(const p of all)for(const button of ['#library','#import','#import-log-button']){
+    assert.ok(await p.locator(button).isVisible());
+    assert.equal(await p.locator(button).isEnabled(),p===host);
+  }
+  await guest.evaluate(value=>location.hash=value,hash);
+  await guest.getByText(/Only the room creator can change the shared route/).waitFor();
+  assert.equal(new URL(guest.url()).hash,roomHash);await shared(original);
+  await host.locator('#import').click();
+  await host.locator('#import-route-text').fill('R5.broken');
+  await host.locator('#import-route-button').click();await host.locator('#import-error').waitFor();
+  await shared(original);
+  await host.locator('#import-route-text').fill(origin+hash);
+  await host.locator('#import-route-button').click();await shared('Imported route');
+  await openSaved(original);await host.evaluate(value=>location.hash=value,hash);
+  await shared('Imported route');assert.equal(new URL(host.url()).hash,roomHash);
+
+  // Return from OAuth without a hash. Mock only the service responses. The real
+  // matcher sees two possible Withering Magi and needs a local review.
+  await host.evaluate(()=>{
+    sessionStorage.setItem('fellowship-log-probe-pkce',JSON.stringify({state:'test-state',verifier:'a'.repeat(43),createdAt:Date.now()}));
+    sessionStorage.setItem('fellowship-route-import-pending',JSON.stringify({url:'https://www.fellowshiplogs.com/reports/c4nFLaThdAxtVpYv?fight=5',dungeonData:'custom',roomHash:location.hash}));
+  });
+  await host.route('https://www.fellowshiplogs.com/**',r=>{
+    if(r.request().url().endsWith('/oauth/token'))return r.fulfill({json:{token_type:'Bearer',access_token:'mock-token'}});
+    const fight={id:5,name:'Empyrean Sands',startTime:100,endTime:10000,kill:true,friendlyPlayers:[1],dungeonPulls:[{id:1,startTime:100,endTime:10000}]};
+    const resources={x:-12355.929,y:1197.7595,hitPoints:99,maxHitPoints:100};
+    const damage={type:'damage',fight:5,timestamp:200,sourceID:1,targetID:2,targetInstance:1,sourceResources:resources,targetResources:resources};
+    const report={fights:[fight],masterData:{actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:173}]},events:{data:[damage],nextPageTimestamp:null}};
+    return r.fulfill({json:{data:{reportData:{report}}}});
+  });
+  await host.goto(origin+'?code=mock-code&state=test-state');
+  const choice=host.locator('[data-log-choice]').first();
+  await choice.waitFor();assert.equal(new URL(host.url()).hash,roomHash);
+  await host.waitForFunction(()=>document.querySelector('#room-status').dataset.sync==='synced');
+  assert.equal(await host.locator('#dungeon').inputValue(),'Level.ID.DesertDunes');
+  assert.equal(await guest.locator('#dungeon').inputValue(),id);
+  assert.equal(await viewer.locator('#route-name').inputValue(),'Imported route');
+  assert.equal(await host.locator('#import').isDisabled(),true);
+  await guest.locator('#add-pull').click();
+  await viewer.waitForFunction(()=>document.querySelector('#pull-count').textContent==='2');
+  await host.locator('[data-log-cancel]').click();await shared('Imported route');
+  assert.equal(await host.locator('#pull-count').textContent(),'2');
+  await host.locator('#import-log-button').click();await host.locator('#log-load').click();
+  await choice.waitFor();
+  await guest.locator('#route-name').fill('Edited during review');await guest.locator('#route-name').blur();
+  await viewer.waitForFunction(()=>document.querySelector('#route-name').value==='Edited during review');
+  // A failed local archive must leave the room and preview intact for retry.
+  await host.evaluate(()=>{
+    const put=IDBObjectStore.prototype.put;let failures=2;
+    IDBObjectStore.prototype.put=function(...args){
+      if(this.name!=='bookmarks')return put.apply(this,args);
+      if(--failures===0)IDBObjectStore.prototype.put=put;
+      throw new Error('Archive failed');
+    };
+  });
+  await choice.click();await host.locator('[data-log-retry]').waitFor();
+  assert.equal(await guest.locator('#route-name').inputValue(),'Edited during review');
+  await host.locator('[data-log-back]').click();await host.locator('[data-log-choice]').last().click();
+  await host.locator('[data-log-retry]').click();await host.locator('#log-review').waitFor({state:'hidden'});
+  await shared('Empyrean Sands · #5');
+  assert.equal(await viewer.locator('#add-pull').isDisabled(),true);
+  assert.equal(await guest.locator('#add-pull').isEnabled(),true);
+  await openSaved('Edited during review');
+  assert.equal(await host.locator('#pull-count').textContent(),'2');
+  await openSaved(original);
+  assert.equal(await viewer.locator('#drawings > g').count(),5);
+  console.log('Room imports passed: creator access, shared links, library, OAuth return, private review, cancel and commit.');
 }
 try{
   const origin=`http://127.0.0.1:${server.address().port}${prefix}`;
@@ -135,6 +215,7 @@ try{
     };
   }),buildId);
   assert.ok(archived.some(route=>route.dungeonId===previousDungeon));assert.ok(archived.some(route=>route.dungeonId===nextDungeon));
+  if(!realPublic)await checkRoomImports(a,b,viewer,origin,buildId);
   await a.reload();await a.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);await a.waitForFunction(()=>document.querySelector('#room-session-list [data-leader=true]')?.textContent.includes('(you)'));
   // Persisting and reconnecting keeps lineage and role without sharing IndexedDB across contexts.
   await b.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});await b.reload();await b.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);

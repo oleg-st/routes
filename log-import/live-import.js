@@ -3,22 +3,38 @@ import {parseReportURL} from './report-url.js';
 import {loadLog,loadReportFights} from './live-api.js';
 import {runLogMatching} from './matcher-client.js';
 import {correctDungeon} from '../data/placement-corrections.js';
+import {roomCode} from '../collaboration/room-protocol.js';
 import {matchingConfig} from './matching-config.js';
 import {recoverableMatchingProblems,routeImportIssues} from './import-issues.js';
 const pendingKey='fellowship-route-import-pending';
+
+function matchesRoom(hash,storage){
+  if(typeof hash!=='string'||!hash.startsWith('#room='))return false;
+  try{return roomCode(hash)===JSON.parse(storage.getItem('rt-room'))?.code;}
+  catch{return false;}
+}
 
 // Called at app startup, before any navigation or room connection. The code is
 // single-use and is removed from the address bar even if state validation fails.
 export function captureLogCallback(location,history,storage){
   const params=new URLSearchParams(location.search);
   if(!params.has('code')&&!params.has('error'))return null;
-  let result;
-  try{result={callback:consumeCallback(location.search,storage),pending:JSON.parse(storage.getItem(pendingKey))};}
+  let result,hash=location.hash||'';
+  try{result={callback:consumeCallback(location.search,storage)};}
   catch(error){result={error};}
+  try{
+    const pending=JSON.parse(storage.getItem(pendingKey));
+    // Restore the room even if login was declined. Never apply the import to a different room.
+    if(pending?.roomHash){
+      if(!matchesRoom(pending.roomHash,storage)||hash&&hash!==pending.roomHash)throw new Error('Your Route Together session changed. Open Import from log again.');
+      hash=pending.roomHash;
+    }
+    if(!result.error)result.pending=pending;
+  }catch(error){result={error};}
   finally{
     storage.removeItem(pendingKey);
     for(const key of ['code','state','error','error_description','error_uri'])params.delete(key);
-    history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);
+    history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+hash);
   }
   return result;
 }
@@ -92,7 +108,9 @@ export function createLiveImport({data,dungeonData,persist,callback,storage=sess
       const redirectURI=new URL('.',location.href).href;
       const authorize=await beginAuthorization(storage,Date.now(),redirectURI);
       signal?.throwIfAborted();
-      storage.setItem(pendingKey,JSON.stringify({url,dungeonData:dungeonData()}));
+      // The registered redirect URI must stay exact. Keep the room invitation in this tab only.
+      const {hash}=new URL(location.href);
+      storage.setItem(pendingKey,JSON.stringify({url,dungeonData:dungeonData(),roomHash:matchesRoom(hash,storage)?hash:undefined}));
       location.assign(authorize);
     },
     async resume(){

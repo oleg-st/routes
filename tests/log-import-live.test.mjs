@@ -163,6 +163,40 @@ test('Connecting from index.html uses the registered directory callback and save
   await live.connect(url);assert.equal(new URL(assigned).searchParams.get('redirect_uri'),'https://oleg-st.github.io/routes/');
   assert.equal(JSON.parse(store.getItem('fellowship-route-import-pending')).url,url);
 });
+test('Log authorization restores the active room locally on success or decline',async()=>{
+  const code='ABCD2345EFGH',hash='#room='+code,pendingKey='fellowship-route-import-pending';
+  for(const decline of [false,true]){
+    const store=storage();let authorize,cleaned;
+    store.setItem('rt-room',JSON.stringify({code,role:'player'}));
+    const live=createLiveImport({storage:store,dungeonData:()=> 'custom',persist:async()=>{},
+      location:{href:'https://olegfellow.dev/'+hash,assign:value=>authorize=new URL(value)}});
+    await live.connect(url);
+    assert.equal(authorize.searchParams.get('redirect_uri'),'https://olegfellow.dev/');
+    assert.ok(!authorize.href.includes(code));
+    assert.equal(JSON.parse(store.getItem(pendingKey)).roomHash,hash);
+    const search='?keep=1&state='+authorize.searchParams.get('state')+(decline?'&error=access_denied':'&code=sample');
+    const result=captureLogCallback({pathname:'/',search,hash:''},{replaceState:(_,__,path)=>cleaned=path},store);
+    assert.equal(cleaned,'/?keep=1'+hash);
+    assert.equal(store.getItem(pendingKey),null);
+    if(decline)assert.match(result.error.message,/declined/);
+    else {assert.equal(result.callback.code,'sample');assert.equal(result.pending.url,url);}
+  }
+});
+test('Log authorization does not join an invitation or import into a changed room',async()=>{
+  const code='ABCD2345EFGH',hash='#room='+code,other='ZZZZZZZZ2345';
+  for(const scenario of ['invitation','different hash','different session']){
+    const store=storage();let authorize,cleaned;
+    if(scenario!=='invitation')store.setItem('rt-room',JSON.stringify({code}));
+    await createLiveImport({storage:store,dungeonData:()=> 'custom',persist:async()=>{},
+      location:{href:'https://olegfellow.dev/'+hash,assign:value=>authorize=new URL(value)}}).connect(url);
+    if(scenario==='different session')store.setItem('rt-room',JSON.stringify({code:other}));
+    const search='?code=sample&state='+authorize.searchParams.get('state'),current=scenario==='different hash'?'#room='+other:'';
+    const result=captureLogCallback({pathname:'/',search,hash:current},{replaceState:(_,__,path)=>cleaned=path},store);
+    assert.equal(cleaned,'/'+current);
+    if(scenario==='invitation')assert.equal(result.pending.roomHash,undefined);
+    else assert.match(result.error.message,/session changed/);
+  }
+});
 test('Live matching imports a uniquely identified boss once across repeated attempts',async()=>{
   const read=p=>JSON.parse(fs.readFileSync(p));
   const catalog=new Map(read('data/enemies.json').map(e=>[e.id,e]));

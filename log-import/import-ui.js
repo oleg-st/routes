@@ -36,6 +36,7 @@ export function createLogImportUI({panel,showDialog,closeDialog,preview,commit,c
     session.choose(id);highlight([]);await advance();
   }
   function hide(){highlight([]);panel.hidden=true;panel.replaceChildren();session=null;}
+  async function cancelReview(){await cancel();hide();}
   async function advance(){
     const state=session.state();
     await preview(fixture,state);
@@ -75,12 +76,12 @@ export function createLogImportUI({panel,showDialog,closeDialog,preview,commit,c
     const trail=panel.querySelector('[data-log-movement]');
     if(trail)trail.onchange=()=>{movementVisible=trail.checked;movement?.(movementVisible);};
     const back=panel.querySelector('[data-log-back]');if(back)back.onclick=invoke(async()=>{session.back();highlight([]);await preview(fixture,session.state());draw();});
-    panel.querySelector('[data-log-cancel]').onclick=invoke(async()=>{await cancel();hide();});
+    panel.querySelector('[data-log-cancel]').onclick=invoke(cancelReview);
     const retry=panel.querySelector('[data-log-retry]');if(retry)retry.onclick=invoke(async()=>{await commit();hide();});
     // The panel must be laid out first: it changes the map's visible height.
     if(!s.complete&&s.options.length)frame?.([...new Set(ids([...s.pulls.at(-1).groups,...s.options.flatMap(o=>o.groups)]))]);
   }
-  const api={choosePlacement:invoke(async placementID=>{
+  const api={cancelReview,choosePlacement:invoke(async placementID=>{
     if(!session)return;
     const options=session.state().options.filter(o=>ids(o.groups).includes(placementID));
     if(options.length===1){await chooseOption(options[0].id);return;}

@@ -214,6 +214,29 @@ test('Only the creator switches dungeons; sessions persist, spectators follow, o
   await host.switchDocument(await host.savedRoute(old.identity.dungeonId));await until(()=>[guest,viewer].every(s=>s.state().roomEpoch===3));
   assert.equal(guest.document.snapshot().name,'Saved first dungeon');assert.equal(host.document.identity.documentId,old.identity.documentId);
 });
+test('Only the creator can load another route in the same dungeon; players and spectators follow',async t=>{
+  const net=network(),first=seed(),next=seed(),archives=[];
+  const host=await member(t,net,{initialPacket:first,onArchive:async view=>archives.push(view)}),guest=await member(t,net),viewer=await member(t,net,{role:'spectator'});
+  const all=[host,guest,viewer],sessions=all.map(s=>s.sessionId);
+  await until(()=>all.every(s=>s.state().connected===2));
+  host.document.execute({type:'set-meta',patch:{name:'First route'}});
+  await until(()=>all.every(s=>s.document.snapshot().name==='First route'));
+  await assert.rejects(guest.switchDocument(next),/Only the room creator/);
+  await assert.rejects(viewer.switchDocument(next),/Only the room creator/);
+  await assert.rejects(host.switchDocument(first),/already selected/);
+  assert.equal(host.state().roomEpoch,1);assert.equal(archives.length,0);
+  await host.switchDocument(next);
+  await until(()=>all.every(s=>s.state().roomEpoch===2&&s.state().syncStatus==='synced'));
+  assert.deepEqual(all.map(s=>s.sessionId),sessions);assert.equal(archives[0].name,'First route');
+  for(const s of all){
+    assert.deepEqual(s.document.identity,next.identity);
+    assert.deepEqual((await s.savedRoute(dungeon.id)).identity,next.identity);
+    assert.equal(s.document.snapshot().name,'Room route');
+  }
+  assert.throws(()=>viewer.document.execute({type:'clear-route'}),/Spectator/);
+  guest.document.execute({type:'add-pull',id:'second'});
+  await until(()=>all.every(s=>s.document.snapshot().pulls.length===2));
+});
 test('Lost dungeon announcements recover; cached and late joiners follow the selected dungeon without the creator',async t=>{
   const net=network(),cachedStore=storage(),host=await member(t,net,{initialPacket:seed(),resolveOptions:dungeonSwitchOptions}),guest=await member(t,net,{resolveOptions:dungeonSwitchOptions}),returner=await member(t,net,{storage:cachedStore,resolveOptions:dungeonSwitchOptions});
   await until(()=>guest.document&&returner.document&&host.state().connected===2);await returner.leave();
@@ -237,6 +260,34 @@ test('Late edits update their original route after the creator switches the acti
   await until(()=>net.sent.some(m=>{const h=decodeMessage(m.frame).header;return h.type==='ACK'&&h.replyTo===decodeMessage(delayed.frame).header.messageId;}));
   assert.equal(host.document.snapshot().name,'Another dungeon');const archived=restoreRouteDocument(await hostStore.load(oldIdentity.routeId),dungeonSwitchOptions(oldIdentity));assert.equal(archived.snapshot().name,'Late old-map edit');archived.dispose();
   await host.switchDocument(await host.savedRoute(oldIdentity.dungeonId));await until(()=>guest.state().roomEpoch===3);assert.equal(host.document.snapshot().name,'Late old-map edit');
+});
+test('A delayed edit still reaches the archived route after loading another route in its dungeon',async t=>{
+  const net=network(),hostStore=storage(),first=seed(),next=seed();
+  const host=await member(t,net,{initialPacket:first,storage:hostStore}),guest=await member(t,net);
+  await until(()=>guest.document&&host.state().connected===1);
+  net.setDrop((a,b,m)=>m.header.type==='DELTA'&&!m.header.replyTo);
+  guest.document.execute({type:'set-meta',patch:{name:'Late first-route edit'}});
+  const delayed=net.sent.findLast(m=>decodeMessage(m.frame).header.type==='DELTA');
+  await host.switchDocument(next);await until(()=>guest.state().roomEpoch===2);
+  net.setDrop(()=>false);net.deliver(delayed.from,delayed.to,delayed.frame);
+  await until(()=>net.sent.some(m=>{const h=decodeMessage(m.frame).header;return h.type==='ACK'&&h.replyTo===decodeMessage(delayed.frame).header.messageId;}));
+  assert.equal(host.document.snapshot().name,'Room route');
+  assert.deepEqual((await host.savedRoute(dungeon.id)).identity,next.identity);
+  await host.switchDocument(await hostStore.load(first.identity.routeId));
+  assert.equal(host.document.snapshot().name,'Late first-route edit');
+  await until(()=>guest.state().roomEpoch===3&&guest.document.canonical()===host.document.canonical());
+});
+test('Same-dungeon archives reconcile offline edits after the creator reloads',async t=>{
+  const net=network(),hostStore=storage(),guestStore=storage(),first=seed(),next=seed();
+  const host=await member(t,net,{initialPacket:first,storage:hostStore}),guest=await member(t,net,{storage:guestStore});
+  await until(()=>guest.document&&host.state().connected===1);
+  net.setDrop(()=>true);guest.document.execute({type:'add-pull',id:'offline-edit'});await guest.leave();
+  await host.switchDocument(next);await host.leave();net.setDrop(()=>false);
+  const archives=[],restored=await member(t,net,{storage:hostStore,onArchive:async view=>archives.push(view)}),returner=await member(t,net,{storage:guestStore});
+  await until(()=>returner.state().roomEpoch===2&&archives.some(r=>r.id===first.identity.routeId&&r.pulls.some(p=>p.id==='offline-edit')));
+  assert.deepEqual(restored.document.identity,next.identity);
+  assert.equal(restored.document.snapshot().pulls.length,1);
+  assert.equal(returner.document.canonical(),restored.document.canonical());
 });
 test('An offline editor reconciles its previous route while following a new active dungeon',async t=>{
   const net=network(),host=await member(t,net,{initialPacket:seed(),resolveOptions:dungeonSwitchOptions}),guest=await member(t,net,{resolveOptions:dungeonSwitchOptions});

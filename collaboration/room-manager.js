@@ -12,7 +12,10 @@ export async function createRoomSession({code,role='player',name='Player',classI
   const roomId=roomCode(code),sessionId=uuid();checkRole(role);name=name.trim().slice(0,40)||'Player';
   const cached=await storage.loadRoom(roomId),participantId=cached?.participantId||uuid();
   let roomEpoch=initialPacket?1:cached?.roomEpoch||1,target=null,switching=false;
-  const roomRoutes={...cached?.routes};
+  // The dungeon picker restores the latest route, but late edits can target any
+  // document previously shared in this room, including others in that dungeon.
+  let roomRoutes={...cached?.routes};
+  let routeKeys=new Set(cached?.routeKeys??Object.values(roomRoutes).map(identityKey));
   let leaderId=initialPacket?participantId:cached?.leaderId||null,profileVersion=0;
   const checkClass=value=>invariant(value===''||classes.some(c=>c.id===value),'Unknown hero/class.');checkClass(classId);
   let document,binding,identity=null,transport,closed=false,full=false,connecting=false,generation=0,tail=Promise.resolve(),queued=0,timer,error;
@@ -22,7 +25,11 @@ export async function createRoomSession({code,role='player',name='Player',classI
   const peers=new Map(),hints=new Map(),departed=new Map();
   const localMember=()=>({sessionId,order:localOrder,name,role,participantId,classId,profileVersion});
   const self=()=>localOrder===null?null:localMember();
-  const saveMetadata=(nextIdentity=identity,nextEpoch=roomEpoch)=>storage.saveRoom(roomId,{identity:nextIdentity,roomEpoch:nextEpoch,participantId,leaderId,routes:{...roomRoutes,[nextIdentity.dungeonId]:nextIdentity}});
+  async function saveMetadata(nextIdentity=identity,nextEpoch=roomEpoch){
+    const routes={...roomRoutes,[nextIdentity.dungeonId]:nextIdentity},keys=new Set(routeKeys).add(identityKey(nextIdentity));
+    await storage.saveRoom(roomId,{identity:nextIdentity,roomEpoch:nextEpoch,participantId,leaderId,routes,routeKeys:[...keys]});
+    roomRoutes=routes;routeKeys=keys;
+  }
   function emitPresence(){onPresence(cursors.values().flatMap(cursor=>{const p=[...peers.values()].find(p=>p.member?.sessionId===cursor.sessionId);return eligible(p)?[{...p.member,...cursor}]:[];}));}
   const cursors=createCursorPresence({now,intervalMs:cursorIntervalMs,onChange:emitPresence,send:cursor=>{
     if(closed||kicked||full||role!=='player'||!document)return;
@@ -67,7 +74,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
       if(replace&&previous){await previousBinding.flush();await onArchive(previous.snapshot());}
       if(closed)return;
       await saveMetadata(next.identity,epoch);if(closed)return;
-      stopLocal?.();stopState?.();document=next;binding=nextBinding;identity=next.identity;roomEpoch=epoch;roomRoutes[identity.dungeonId]=identity;target=null;installed=true;
+      stopLocal?.();stopState?.();document=next;binding=nextBinding;identity=next.identity;roomEpoch=epoch;target=null;installed=true;
       if(replace){cursors.clear();for(const peer of peers.values()){peer.pending.clear();peer.request=null;peer.synced=false;peer.initialSynced=false;peer.check=null;}}
       stopLocal=next.subscribeLocalUpdates(packet=>{for(const [peerId,p] of peers)if(eligible(p))send(peerId,'DELTA',{},packet.bytes);});
       stopState=next.subscribeUpdates(()=>{invalidateCheck();emit();});invalidateCheck();
@@ -109,7 +116,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
     p.request={id:h.messageId,time:now(),pending:[...p.pending],identity:selected.identity,epoch:selected.epoch};
     const active=transport,current=generation;Promise.resolve(active?.send(peerId,encodeMessage(h,bytes))).catch(reason=>{if(!closed&&generation===current)report(reason);});
   }
-  const knownRoute=selected=>selected&&roomRoutes[selected.dungeonId]&&identityKey(roomRoutes[selected.dungeonId])===identityKey(selected);
+  const knownRoute=selected=>selected&&routeKeys.has(identityKey(selected));
   const admittedPeer=p=>p?.member&&!p.rejected&&admitted(p.member.sessionId)&&admitted(sessionId);
   async function withRoute(selected,fn){
     if(identity&&identityKey(selected)===identityKey(identity)&&document)return fn(document,false);
@@ -261,9 +268,16 @@ export async function createRoomSession({code,role='player',name='Player',classI
     },
     async savedRoute(dungeonId){const selected=roomRoutes[dungeonId];if(!selected)return null;const packet=await storage.load(selected.routeId);invariant(!packet||identityKey(packet.identity)===identityKey(selected),'Saved room route identity changed.');return packet;},
     async switchDocument(packet){
-      invariant(state().canChangeDungeon,'Only the room creator can change the dungeon.');
+      invariant(state().canChangeDungeon,'Only the room creator can change the shared route.');
       invariant(queued<128,'Room is busy. Try again.');
-      return queue(async()=>{invariant(state().canChangeDungeon,'Only the room creator can change the dungeon.');invariant(packet.identity.dungeonId!==identity.dungeonId,'This dungeon is already selected.');invariant(roomEpoch<Number.MAX_SAFE_INTEGER,'Room generation limit reached.');switching=true;emit();try{await attach(packet,{replace:true,epoch:roomEpoch+1});error=undefined;for(const id of peers.keys())hello(id);}finally{switching=false;emit();}});
+      return queue(async()=>{
+        invariant(state().canChangeDungeon,'Only the room creator can change the shared route.');
+        invariant(packet.identity.routeId!==identity.routeId,'This route is already selected.');
+        invariant(roomEpoch<Number.MAX_SAFE_INTEGER,'Room generation limit reached.');
+        switching=true;emit();
+        try{await attach(packet,{replace:true,epoch:roomEpoch+1});error=undefined;for(const id of peers.keys())hello(id);}
+        finally{switching=false;emit();}
+      });
     },
     setCursor(value){if(closed||kicked||full||target||switching||role!=='player'||!document)return;const cursor={sequence:0,visible:Boolean(value),...(value||{})};validCursor(cursor,resolveOptions(identity).dungeon);cursors.set(value);},
     cursors:()=>cursors.values(),
