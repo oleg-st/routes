@@ -76,6 +76,7 @@ try{
     await page.setViewportSize({width:390,height:900});await page.screenshot({path:`tmp/blood-mobile-${index}.png`});
     await page.setViewportSize({width:1440,height:1000});
     await page.locator('#dungeon').selectOption(dungeons.find(d=>d.id!==dungeon.id).id);
+    await page.locator('#route-save-discard').click();
     await page.waitForFunction(()=>document.querySelectorAll('[data-blood-tower]').length===0);
     assert.equal(await page.locator('.pull-blood').count(),0);
     assert.deepEqual(errors,[]);await context.close();

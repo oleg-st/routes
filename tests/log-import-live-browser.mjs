@@ -87,11 +87,21 @@ try{
   await page.waitForFunction(()=>document.querySelector('#log-live-status').textContent==='Import cancelled.');release?.();
   assert.equal(await page.locator('#route-name').inputValue(),'Empyrean Sands · #5');assert.equal(await page.locator('#log-live-error').isHidden(),true);
   hold=false;
+  const finishImport=async action=>{
+    await page.locator('#route-save-'+action).click();
+    await page.waitForFunction(()=>!document.querySelector('#dialog').open&&!document.querySelector('#route-name').disabled);
+  };
+  await page.locator('#log-url').fill(`https://www.fellowshiplogs.com/reports/${code}?fight=6`);
+  await page.locator('#log-load').click();await finishImport('cancel');
+  assert.equal(await page.locator('#route-name').inputValue(),'Empyrean Sands · #5');
+  assert.equal(await page.locator('#difficulty').inputValue(),'27');
+  assert.ok(await page.locator('#save-route').isEnabled());
+  await page.locator('#import-log-button').click();
   await page.locator('#log-url').fill(`https://www.fellowshiplogs.com/reports/${code}`);
   for(const selector of ['?fight=last','#fight=last']){
     await page.locator('#log-url').fill(`https://www.fellowshiplogs.com/reports/${code}${selector}`);
     const beforeLast=requests.length;await page.locator('#log-load').click();
-    await page.waitForFunction(()=>!document.querySelector('#dialog').open);
+    await finishImport('discard');
     assert.equal(requests.length,beforeLast+3,'last-fight links load the list and import automatically');
     assert.deepEqual(requests.at(-1).variables.fights,[6]);
     assert.equal(await page.locator('#difficulty').inputValue(),'','An ambiguous level 1 must not select Eternal HP');
@@ -107,13 +117,13 @@ try{
   assert.equal(await page.getByText(/Dungeon data:/).count(),0);
   await page.screenshot({path:'tmp/log-import-fight-list.png'});
   await page.locator('#log-fight').selectOption('5');await page.locator('#log-load').click();
-  await page.waitForFunction(()=>!document.querySelector('#dialog').open);
+  await finishImport('confirm');
   assert.deepEqual(requests.at(-1).variables.fights,[5]);
   const afterImport=requests.length;
   await page.locator('#import-log-button').click();await page.locator('#log-fight').waitFor();
   assert.equal(await page.locator('#log-fight').inputValue(),'5');assert.equal(requests.length,afterImport);
   await page.locator('#log-fight').selectOption('6');await page.locator('#log-load').click();
-  await page.waitForFunction(()=>!document.querySelector('#dialog').open);
+  await finishImport('discard');
   assert.deepEqual(requests.at(-1).variables.fights,[6]);
   const afterSecondImport=requests.length;
   await page.locator('#import-log-button').click();
@@ -146,7 +156,7 @@ try{
   await assert.rejects(matchLiveLog(diagnostic.log,{...diagnostic.matching,catalog:new Map(diagnostic.matching.catalog.map(e=>[e.id,e]))}),e=>e.diagnostics?.code==='no-compatible-route');
   const beforeRecovery=requests.length;
   await page.locator('#log-continue').click();
-  await page.waitForFunction(()=>!document.querySelector('#dialog').open);
+  await finishImport('discard');
   assert.equal(requests.length,beforeRecovery,'recovery reuses the downloaded log without API requests');
   assert.equal(await page.locator('#route-name').inputValue(),'Empyrean Sands · #5');
   assert.equal(await page.locator('#pull-count').textContent(),'1');

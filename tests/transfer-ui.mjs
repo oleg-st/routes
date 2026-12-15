@@ -31,8 +31,15 @@ try{
     await context.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedText=text;}}}));
     const ready=async()=>page.locator('#map-loading').waitFor({state:'hidden'});
     const exported=async()=>decode(await copied(page,'#export'));
-    const paste=async text=>{
+    const paste=async(text,{invalid=false,cancelFirst=false}={})=>{
       await page.locator('#import').click();await page.locator('#import-route-text').fill(text);await page.locator('#import-route-button').click();
+      if(cancelFirst){
+        await page.locator('#route-save-cancel').click();
+        assert.equal(await page.locator('#import-route-text').inputValue(),text);
+        assert.ok(await page.locator('#import-error').isHidden());
+        await page.locator('#import-route-button').click();
+      }
+      if(!invalid)await page.locator('#route-save-discard').click();
       await page.waitForFunction(()=>!document.querySelector('#dialog').open||!document.querySelector('#import-error').hidden);
     };
     await page.goto(url);await ready();
@@ -40,7 +47,7 @@ try{
     await page.locator('#add-pull').click();
     const source=await exported();assert.equal(source.pulls.length,2);
     source.pulls[0].note='\u0421\u0442\u0440\u043e\u043a\u0430 1\n\u0421\u0442\u0440\u043e\u043a\u0430 2 <keep> #?&%';
-    await paste(await encode(source));assert.equal(await page.locator('#dialog').evaluate(el=>el.open),false);
+    await paste(await encode(source),{cancelFirst:true});assert.equal(await page.locator('#dialog').evaluate(el=>el.open),false);
     const imported=await exported();
     assert.deepEqual(content(imported),content(source));
     const link=await copied(page,'#share'),shared=new URL(link);
@@ -55,16 +62,28 @@ try{
     await paste(link);assert.equal(await page.locator('#dialog').evaluate(el=>el.open),false);
     const before=await exported();
     for(const invalid of ['', 'R1.broken', '#route=%ZZ', '#r5=%ZZ', '#r5=', JSON.stringify(source)]){
-      await paste(invalid);assert.equal(await page.locator('#import-error').isVisible(),true);
+      await paste(invalid,{invalid:true});assert.equal(await page.locator('#import-error').isVisible(),true);
       await page.locator('#close-dialog').click();assert.deepEqual(content(await exported()),content(before));
     }
     const changed={...source,name:'Changed through hash'};
+    // A link opened in a new tab must not silently replace this dungeon's only
+    // draft. Cancelling also consumes the link so a refresh keeps the draft.
+    const incomingTab=await context.newPage();
+    await incomingTab.goto(url+'#route='+await encode(changed));
+    await incomingTab.locator('#route-save-cancel').click();
+    await incomingTab.waitForFunction(()=>location.hash==='');
+    await incomingTab.reload();await incomingTab.locator('#map-loading').waitFor({state:'hidden'});
+    assert.equal(await incomingTab.locator('#route-name').inputValue(),before.name);
+    assert.ok(await incomingTab.locator('#route-save-dialog').isHidden());
+    await incomingTab.close();
     await page.evaluate(value=>{location.hash='route='+value;},await encode(changed));
+    await page.locator('#route-save-discard').click();
     await page.waitForFunction(()=>document.querySelector('#route-name').value==='Changed through hash');
     await page.waitForFunction(()=>location.hash==='');
     changed.name='Changed through short hash';
     const changedCode=await encode(changed);assert.match(changedCode,/^R5\./);
     await page.evaluate(value=>{location.hash='r5='+value.slice(3);},changedCode);
+    await page.locator('#route-save-discard').click();
     await page.waitForFunction(()=>document.querySelector('#route-name').value==='Changed through short hash'&&location.hash==='');
     await page.evaluate(()=>{location.hash='r5=%ZZ';});
     await page.waitForFunction(()=>document.querySelector('#toast').textContent.startsWith('Import:'));
@@ -79,7 +98,7 @@ try{
     await page.locator('#close-dialog').click();
     await page.locator('#share').click();await page.locator('#copy-route-text').waitFor();assert.match(await page.locator('#copy-route-text').inputValue(),/#r5=/);
     await page.locator('#close-dialog').click();
-    await paste(fs.readFileSync('tests/fixtures/compact-route-r3.txt','utf8'));
+    await paste(fs.readFileSync('tests/fixtures/compact-route-r3.txt','utf8'),{invalid:true});
     assert.equal(await page.locator('#import-error').isVisible(),true,'Historical builds stay rejected');
     await page.locator('#close-dialog').click();
     await paste(fs.readFileSync('tests/fixtures/compact-route-current-r4.txt','utf8'));

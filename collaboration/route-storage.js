@@ -81,6 +81,16 @@ export async function openRouteStorage({name = 'fellowship-route-together', inde
   }
   const listeners = new Set();
   if (channel) channel.onmessage = event => {for (const listener of listeners) listener(event.data);};
+  // Keep the old document available to other tabs and offline peers. Only the
+  // local dungeon picker should stop resuming the discarded working copy.
+  function discardDraft(tx, {dungeonId, routeId, bookmarkId}) {
+    const drafts = tx.objectStore('drafts');
+    drafts.get(dungeonId).onsuccess = event => {
+      if (event.target.result !== routeId) return;
+      if (bookmarkId) drafts.put({bookmarkId}, dungeonId);
+      else drafts.delete(dungeonId);
+    };
+  }
   const api = {
     async write(packet) {
       invariant(packet?.bytes instanceof Uint8Array && ['snapshot', 'update'].includes(packet.kind), 'Expected CRDT bytes.');
@@ -157,12 +167,42 @@ export async function openRouteStorage({name = 'fellowship-route-together', inde
       }, 'backup');
       return {format:'fellowship-route-storage-backup',version:1,database:name,databaseVersion:db.version,createdAt:new Date().toISOString(),stores};
     },
-    setDraft(dungeonId, routeId) {
+    setDraft(dungeonId, routeId, discarded) {
       return transaction(['drafts', 'preferences'], 'readwrite', tx => {
+        if (discarded && discarded.dungeonId !== dungeonId) discardDraft(tx, discarded);
         tx.objectStore('drafts').put(routeId, dungeonId); tx.objectStore('preferences').put(dungeonId, 'lastDungeon');
       });
     },
-    saveBookmark(view) {return transaction(['bookmarks'], 'readwrite', tx => tx.objectStore('bookmarks').put(structuredClone(view)));},
+    discardDraft(discarded) {
+      return transaction(['drafts'], 'readwrite', tx => discardDraft(tx, discarded));
+    },
+    // Restoring a saved version needs a new document lineage. Its local Save
+    // button must still update the same bookmark, including after a reload.
+    linkCopy(routeId, bookmarkId) {
+      return transaction(['preferences'], 'readwrite', tx => {
+        const preferences = tx.objectStore('preferences');
+        preferences.put({routeId, bookmarkId}, 'copy:' + routeId);
+        preferences.put(routeId, 'working:' + bookmarkId);
+      });
+    },
+    async loadWorkingCopy(bookmarkId) {
+      const routeId = await transaction(['preferences'], 'readonly', (tx, done) => {
+        tx.objectStore('preferences').get('working:' + bookmarkId).onsuccess = e => done(e.target.result);
+      });
+      return api.load(routeId ?? bookmarkId);
+    },
+    async copyLinks() {
+      const links = await transaction(['preferences'], 'readonly', (tx, done) => {
+        tx.objectStore('preferences').getAll(IDBKeyRange.bound('copy:', 'copy:\uffff')).onsuccess = e => done(e.target.result);
+      });
+      return new Map(links.map(({routeId, bookmarkId}) => [routeId, bookmarkId]));
+    },
+    saveBookmark(view, routeId) {
+      return transaction(['bookmarks', 'preferences'], 'readwrite', tx => {
+        tx.objectStore('bookmarks').put(structuredClone(view));
+        if (routeId) tx.objectStore('preferences').put(routeId, 'working:' + view.id);
+      });
+    },
     removeBookmark(routeId) {return transaction(['bookmarks'], 'readwrite', tx => tx.objectStore('bookmarks').delete(routeId));},
     nextName(minimum = 1) {
       return transaction(['preferences'], 'readwrite', (tx, done) => {

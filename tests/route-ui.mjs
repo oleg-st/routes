@@ -110,7 +110,63 @@ try{
     await page.locator('#new-route').click();await page.waitForFunction(n=>document.querySelector('#route-name').value==='Route '+n,3);assert.equal(await name.inputValue(),'Route 3');
     await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
     await page.locator('#new-route').click();await page.waitForFunction(n=>document.querySelector('#route-name').value==='Route '+n,4);assert.equal(await name.inputValue(),'Route 4');
+    const prompt=page.locator('#route-save-dialog'),dungeon=page.locator('#dungeon'),original=await dungeon.inputValue();
+    const openRoute=async title=>{
+      await page.locator('#library').click();
+      await page.locator('.library-item').filter({has:page.getByText(title,{exact:true})}).locator('[data-load]').click();
+    };
+    const restored=async(title='Keep this',pulls='2')=>{
+      await page.waitForFunction(title=>document.querySelector('#route-name').value===title,title);
+      assert.equal(await page.locator('#pull-count').textContent(),pulls);
+      assert.ok(await save.isDisabled());
+    };
+    await name.fill('Keep this');await page.locator('#add-pull').click();
+    await page.locator('#new-route').click();await page.locator('#route-save-cancel').click();
+    assert.equal(await name.inputValue(),'Keep this');assert.ok(await save.isEnabled());assert.ok(await remove.isHidden());
+    await page.locator('#new-route').click();await page.locator('#route-save-confirm').click();
+    await page.waitForFunction(()=>document.querySelector('#route-name').value!=='Keep this');
+    await openRoute('Keep this');await restored();
+
+    // Discard must not leave the autosaved edits visible when reopening a bookmark.
+    await name.fill('Accidental rename');await page.locator('#add-pull').click();
+    await page.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(...args){
+        if(this.name!=='bookmarks')return put.apply(this,args);
+        IDBObjectStore.prototype.put=put;
+        throw new Error('Bookmark unavailable');
+      };
+    });
+    await openRoute('Route 1');await page.locator('#route-save-confirm').click();
+    await page.locator('#library-error').waitFor();
+    assert.equal(await name.inputValue(),'Accidental rename');assert.ok(await save.isEnabled());
+    await page.locator('.library-item').filter({hasText:'Route 1'}).locator('[data-load]').click();
+    await page.locator('#route-save-discard').click();
+    await page.waitForFunction(()=>document.querySelector('#route-name').value==='Route 1');
+    await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
+    await openRoute('Keep this');await restored();
+    await page.locator('#add-pull').click();
+    await dungeon.selectOption('Level.ID.ElfMines');await prompt.waitFor();
+    await page.keyboard.press('n'); // Editor shortcuts must not change the route behind a modal.
+    await page.keyboard.press('Escape');
+    await prompt.waitFor({state:'hidden'});
+    await page.waitForFunction(id=>document.querySelector('#dungeon').value===id,original);
+    assert.equal(await page.locator('#pull-count').textContent(),'3');
+    await dungeon.selectOption('Level.ID.ElfMines');await page.locator('#route-save-discard').click();
+    await page.waitForFunction(()=>document.querySelector('#route-name').value!=='Keep this');
+    await name.fill('Temporary draft');await name.blur();
+    await dungeon.selectOption(original);await page.locator('#route-save-discard').click();
+    await restored();
+    // Editing a restored copy must continue to update the same library entry.
+    await name.fill('Updated');await page.locator('#add-pull').click();
+    await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);
+    await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
+    await restored('Updated','3');
+    await openRoute('Route 1');await restored('Route 1','1');
+    await openRoute('Updated');await restored('Updated','3');
+    await page.locator('#library').click();
+    assert.deepEqual((await page.locator('.library-item strong').allTextContents()).sort(),['Route 1','Updated']);
     assert.deepEqual(errors,[]);await context.close();
   }
-  console.log('Route UI checks passed in server and local modes: layout, naming, save state, clear/undo/reload, deletion/restore.');
+  console.log('Route UI checks passed in server and local modes: layout, naming, save state, clear/undo/reload, deletion/restore, save/discard/cancel.');
 }finally{await browser?.close();server.kill();}

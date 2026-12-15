@@ -42,7 +42,12 @@ export function createRoomUI({showDialog,copyText,onCreate,onJoin,onLeave,onReco
       try{
         const config=connectionConfig({urls:$('#turn-urls').value,username:$('#turn-username').value,credential:$('#turn-password').value,relayOnly:$('#turn-only').checked,automatic});
         if(state)await onReconnect(config);
-        else{const name=$('#room-name').value.trim()||'Player',classId=$('#room-class').value;remember(name,classId);if(create)await onCreate({name,classId,config});else await onJoin({code:roomCode($('#room-code').value),name,classId,role:$('#room-role').value,config});}
+        else{
+          const name=$('#room-name').value.trim()||'Player',classId=$('#room-class').value;
+          remember(name,classId);
+          if(create)await onCreate({name,classId,config});
+          else if(await onJoin({code:roomCode($('#room-code').value),name,classId,role:$('#room-role').value,config})===false)return;
+        }
         $('#dialog').close();
       }catch(error){$('#room-form-error').textContent=error.message;$('#room-form-error').hidden=false;}finally{button.disabled=false;}
     };

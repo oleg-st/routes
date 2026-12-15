@@ -33,16 +33,52 @@ function relay(ws){
     if(type==='EVENT'){const e=id;events.push(e);for(const [socket,subs]of sockets)for(const [sub,filters]of subs)if(filters.some(f=>matches(e,f)))socket.send(JSON.stringify(['EVENT',sub,e]));ws.send(JSON.stringify(['OK',e.id,true,'']));}
   });ws.onClose(()=>sockets.delete(ws));
 }
-async function checkRoomImports(host,guest,viewer,origin,buildId){
+const {buildId}=JSON.parse(fs.readFileSync('data/manifest.json'));
+function bookmarks(page){
+  return page.evaluate(build=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('fellowship-route-together-'+build);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains('bookmarks')){
+        db.close();
+        reject(new Error('Missing bookmarks store for build '+build));
+        return;
+      }
+      const read=db.transaction('bookmarks').objectStore('bookmarks').getAll();
+      read.onsuccess=()=>resolve(read.result);
+      read.onerror=()=>reject(read.error);
+      db.close();
+    };
+  }),buildId);
+}
+async function saveChoice(page,action){
+  await page.locator('#route-save-'+action).click();
+  await page.locator('#route-save-dialog').waitFor({state:'hidden'});
+}
+function failBookmarkSaves(page,count){
+  return page.evaluate(failures=>{
+    const put=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(...args){
+      if(this.name!=='bookmarks')return put.apply(this,args);
+      if(--failures===0)IDBObjectStore.prototype.put=put;
+      throw new Error('Save failed');
+    };
+  },count);
+}
+async function checkRoomImports(host,guest,viewer,origin){
   const all=[host,guest,viewer],roomHash=new URL(host.url()).hash;
   const original=await host.locator('#route-name').inputValue(),id=await host.locator('#dungeon').inputValue();
   const dungeon=JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id===id);
   const hash=routeShareHash(await encodeRoute(newRoute(dungeon,buildId,'Imported route'),dungeon));
   const shared=name=>Promise.all(all.map(p=>p.waitForFunction(value=>document.querySelector('#route-name').value===value&&document.querySelector('#room-status').dataset.sync==='synced',name)));
-  const openSaved=async name=>{
+  const discardCopies=()=>Promise.all([guest,viewer].map(p=>saveChoice(p,'discard')));
+  const openSaved=async (name,decision)=>{
     await host.locator('#library').click();
     await host.locator('.library-item').filter({has:host.getByText(name,{exact:true})}).locator('[data-load]').click();
+    if(decision)await saveChoice(host,decision);
     await host.locator('#dialog').waitFor({state:'hidden'});await shared(name);
+    await discardCopies();
   };
   for(const p of all)for(const button of ['#library','#import','#import-log-button']){
     assert.ok(await p.locator(button).isVisible());
@@ -51,14 +87,27 @@ async function checkRoomImports(host,guest,viewer,origin,buildId){
   await guest.evaluate(value=>location.hash=value,hash);
   await guest.getByText(/Only the room creator can change the shared route/).waitFor();
   assert.equal(new URL(guest.url()).hash,roomHash);await shared(original);
+  await guest.locator('#add-pull').click();
+  await Promise.all(all.map(p=>p.waitForFunction(()=>document.querySelector('#pull-count').textContent==='3')));
   await host.locator('#import').click();
   await host.locator('#import-route-text').fill('R5.broken');
   await host.locator('#import-route-button').click();await host.locator('#import-error').waitFor();
-  await shared(original);
+  await shared(original);assert.ok(await host.locator('#route-save-dialog').isHidden());
   await host.locator('#import-route-text').fill(origin+hash);
-  await host.locator('#import-route-button').click();await shared('Imported route');
-  await openSaved(original);await host.evaluate(value=>location.hash=value,hash);
-  await shared('Imported route');assert.equal(new URL(host.url()).hash,roomHash);
+  await host.locator('#import-route-button').click();await saveChoice(host,'discard');
+  await shared('Imported route');await discardCopies();
+  await openSaved(original,'discard');
+  for(const p of all)assert.equal(await p.locator('#pull-count').textContent(),'2','Reopening a saved route must exclude the discarded pull');
+  // The host restored a fresh working document. Only the spectator lacks a
+  // local copy of this version. Opening it again should reuse that document.
+  await host.evaluate(value=>location.hash=value,hash);await shared('Imported route');
+  await saveChoice(viewer,'discard');
+  assert.ok(await guest.locator('#route-save-dialog').isHidden());
+  await openSaved(original,'discard');
+  await guest.locator('#route-name').fill('Temporary title');await guest.locator('#route-name').blur();
+  await shared('Temporary title');await host.evaluate(value=>location.hash=value,hash);
+  await saveChoice(host,'discard');await shared('Imported route');await discardCopies();
+  assert.equal(new URL(host.url()).hash,roomHash);
 
   // Return from OAuth without a hash. Mock only the service responses. The real
   // matcher sees two possible Withering Magi and needs a local review.
@@ -90,26 +139,22 @@ async function checkRoomImports(host,guest,viewer,origin,buildId){
   await choice.waitFor();
   await guest.locator('#route-name').fill('Edited during review');await guest.locator('#route-name').blur();
   await viewer.waitForFunction(()=>document.querySelector('#route-name').value==='Edited during review');
-  // A failed local archive must leave the room and preview intact for retry.
-  await host.evaluate(()=>{
-    const put=IDBObjectStore.prototype.put;let failures=2;
-    IDBObjectStore.prototype.put=function(...args){
-      if(this.name!=='bookmarks')return put.apply(this,args);
-      if(--failures===0)IDBObjectStore.prototype.put=put;
-      throw new Error('Archive failed');
-    };
-  });
-  await choice.click();await host.locator('[data-log-retry]').waitFor();
+  // A failed local save must leave the room and preview intact for retry.
+  await failBookmarkSaves(host,2);
+  await choice.click();await saveChoice(host,'confirm');await host.locator('[data-log-retry]').waitFor();
   assert.equal(await guest.locator('#route-name').inputValue(),'Edited during review');
+  for(const p of [guest,viewer])assert.ok(await p.locator('#route-save-dialog').isHidden());
   await host.locator('[data-log-back]').click();await host.locator('[data-log-choice]').last().click();
-  await host.locator('[data-log-retry]').click();await host.locator('#log-review').waitFor({state:'hidden'});
-  await shared('Empyrean Sands · #5');
+  await saveChoice(host,'confirm');await host.locator('[data-log-retry]').click();
+  await saveChoice(host,'confirm');await host.locator('#log-review').waitFor({state:'hidden'});
+  await shared('Empyrean Sands · #5');await discardCopies();
   assert.equal(await viewer.locator('#add-pull').isDisabled(),true);
   assert.equal(await guest.locator('#add-pull').isEnabled(),true);
-  await openSaved('Edited during review');
+  await openSaved('Edited during review','discard');
   assert.equal(await host.locator('#pull-count').textContent(),'2');
   await openSaved(original);
   assert.equal(await viewer.locator('#drawings > g').count(),5);
+  assert.equal(await viewer.locator('#pull-count').textContent(),'2');
   console.log('Room imports passed: creator access, shared links, library, OAuth return, private review, cancel and commit.');
 }
 try{
@@ -117,7 +162,14 @@ try{
   browser=await chromium.launch({channel:'msedge',headless:true});
   const errors=[],contexts=[];
   async function page(hash=''){const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);if(!realPublic)await context.routeWebSocket(/wss?:\/\//,relay);if(bundle)await context.route(origin+'app.js',r=>r.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text}));const p=await context.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+hash);await p.locator('#map-loading').waitFor({state:'hidden'});return p;}
-  const waiting=await page('#room=ZZZZZZZZ2345');await waiting.locator('#room-name').fill('Waiting');await waiting.locator('#room-join').click();await waiting.locator('#dialog').waitFor({state:'hidden'});await waiting.locator('#room-waiting').waitFor();assert.equal(await waiting.locator('#workspace').isHidden(),true);assert.equal(await waiting.locator('#export').isDisabled(),true);await waiting.locator('#room-leave').click();await waiting.locator('#workspace').waitFor();await waiting.context().close();
+  const waiting=await page();await waiting.locator('#add-pull').click();
+  await waiting.evaluate(()=>location.hash='room=ZZZZZZZZ2345');
+  await waiting.locator('#room-name').fill('Waiting');await waiting.locator('#room-join').click();
+  await saveChoice(waiting,'confirm');await waiting.locator('#dialog').waitFor({state:'hidden'});
+  await waiting.locator('#room-waiting').waitFor();
+  assert.deepEqual((await bookmarks(waiting)).map(r=>r.pulls.length),[2]);
+  assert.equal(await waiting.locator('#workspace').isHidden(),true);assert.equal(await waiting.locator('#export').isDisabled(),true);
+  await waiting.locator('#room-leave').click();await waiting.locator('#workspace').waitFor();await waiting.context().close();
   const a=await page();await a.locator('#together').click();await a.locator('#room-name').fill('Leader');await a.locator('#room-class-button').click();await a.locator('[data-class-id="rime"]').click();await a.locator('#room-create').click();await a.locator('#dialog').waitFor({state:'hidden'});const code=await a.locator('#room-code-display').textContent();console.log('Created room',code);
   async function join(role='player',name='Guest') {const p=await page('#room='+code);await p.locator('#room-name').fill(name);await p.locator('#room-class-button').click();await p.locator('[data-class-id="lisa"]').click();assert.equal(await p.locator('#room-code').inputValue(),code.replaceAll('-',''));await p.locator('#room-role').selectOption(role);await p.locator('#room-join').click();await p.locator('#dialog').waitFor({state:'hidden'});return p;}
   const creatorSession=await a.locator('#room-avatars [data-avatar-session]').getAttribute('data-avatar-session');
@@ -190,35 +242,59 @@ try{
   await b.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   // The creator can switch everyone to another dungeon and restore its previous room route.
   const previousDungeon=await a.locator('#dungeon').inputValue(),nextDungeon=await a.locator('#dungeon option').evaluateAll((options,current)=>options.find(o=>o.value!==current).value,previousDungeon);
+  const firstName=await a.locator('#route-name').inputValue();
+  const switched=(id,count)=>Promise.all([a,b,viewer].map(p=>p.waitForFunction(([id,count])=>
+    document.querySelector('#dungeon').value===id&&document.querySelector('#pull-count').textContent===String(count)&&
+    document.querySelector('#room-status').dataset.sync==='synced',[id,count])));
   assert.equal(await a.locator('#dungeon').isDisabled(),false);assert.equal(await b.locator('#dungeon').isDisabled(),true);assert.equal(await viewer.locator('#dungeon').isDisabled(),true);
-  await a.locator('#dungeon').selectOption(nextDungeon);await Promise.all([a,b,viewer].map(p=>p.waitForFunction(id=>document.querySelector('#dungeon').value===id&&document.querySelector('#pull-count').textContent==='1',nextDungeon)));
+  await a.locator('#dungeon').selectOption(nextDungeon);await saveChoice(a,'cancel');
+  await switched(previousDungeon,2);assert.equal(await a.locator('#drawings > g').count(),5);
+  for(const p of [a,b,viewer]){
+    assert.ok(await p.locator('#route-save-dialog').isHidden());
+    assert.deepEqual(await bookmarks(p),[]);
+  }
+  await a.locator('#dungeon').selectOption(nextDungeon);await saveChoice(a,'confirm');
+  await switched(nextDungeon,1);
   assert.equal(await remote.count(),0);assert.equal(await b.locator('#room-code-display').textContent(),code);assert.equal(await b.locator('#room-session-list [data-session]').first().getAttribute('data-session'),originalSession);assert.equal(await viewer.locator('#add-pull').isDisabled(),true);
-  await a.locator('#add-pull').click();await b.waitForFunction(()=>document.querySelector('#pull-count').textContent==='2');
-  await a.locator('#dungeon').selectOption(previousDungeon);await b.waitForFunction(id=>document.querySelector('#dungeon').value===id&&document.querySelectorAll('#drawings > g').length===5,previousDungeon);
-  assert.equal(await b.locator('#pull-count').textContent(),'2');
+  // Both participants keep syncing the new route while deciding about their local copies.
+  for(const p of [b,viewer]){
+    await p.locator('#route-save-dialog').waitFor();
+    assert.ok((await p.locator('#route-save-dialog').innerText()).includes(firstName));
+    assert.ok(await p.locator('#route-save-cancel').isHidden());
+    assert.deepEqual(await bookmarks(p),[]);
+  }
+  await failBookmarkSaves(b,1);await b.locator('#route-save-confirm').click();
+  await b.locator('#route-save-error').waitFor();assert.deepEqual(await bookmarks(b),[]);
+  await a.locator('#add-pull').click();await switched(nextDungeon,2);
+  await saveChoice(b,'confirm');
+  const secondName=await a.locator('#route-name').inputValue();
+  await a.locator('#dungeon').selectOption(previousDungeon);await saveChoice(a,'discard');
+  await switched(previousDungeon,2);
+  await saveChoice(b,'discard');
+  // The spectator still has the first prompt. Each decision belongs to its own route.
+  assert.ok((await viewer.locator('#route-save-dialog').innerText()).includes(firstName));
+  await viewer.locator('#route-save-discard').click();
+  await viewer.locator('#route-save-dialog').filter({hasText:secondName}).waitFor();
+  await saveChoice(viewer,'confirm');
+  assert.equal(await b.locator('#drawings > g').count(),5);
   assert.equal(await b.locator('#ghorn').getAttribute('aria-pressed'),'true');
-  const {buildId}=JSON.parse(fs.readFileSync('data/manifest.json'));
-  const archived=await b.evaluate(build=>new Promise((resolve,reject)=>{
-    const request=indexedDB.open('fellowship-route-together-'+build);
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result;
-      if(!db.objectStoreNames.contains('bookmarks')){
-        db.close();
-        reject(new Error('Missing bookmarks store for build '+build));
-        return;
-      }
-      const read=db.transaction('bookmarks').objectStore('bookmarks').getAll();
-      read.onsuccess=()=>resolve(read.result);
-      read.onerror=()=>reject(read.error);
-      db.close();
-    };
-  }),buildId);
-  assert.ok(archived.some(route=>route.dungeonId===previousDungeon));assert.ok(archived.some(route=>route.dungeonId===nextDungeon));
-  if(!realPublic)await checkRoomImports(a,b,viewer,origin,buildId);
+  // A clean route does not prompt its owners. The viewer declined the first copy.
+  // The host discarded the second route, so the dungeon now starts empty.
+  await a.locator('#dungeon').selectOption(nextDungeon);await switched(nextDungeon,1);
+  assert.ok(await b.locator('#route-save-dialog').isHidden());
+  await saveChoice(viewer,'discard');
+  await a.locator('#dungeon').selectOption(previousDungeon);await switched(previousDungeon,2);
+  for(const p of [a,b,viewer]){
+    assert.ok(await p.locator('#route-save-dialog').isHidden());
+    assert.deepEqual((await bookmarks(p)).map(r=>[r.dungeonId,r.pulls.length]),[[p===viewer?nextDungeon:previousDungeon,2]]);
+  }
+  console.log('Room save choices passed: cancel, independent copies, uninterrupted sync and discarded draft.');
+  if(!realPublic)await checkRoomImports(a,b,viewer,origin);
   await a.reload();await a.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);await a.waitForFunction(()=>document.querySelector('#room-session-list [data-leader=true]')?.textContent.includes('(you)'));
   // Persisting and reconnecting keeps lineage and role without sharing IndexedDB across contexts.
   await b.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});await b.reload();await b.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);
+  assert.deepEqual((await bookmarks(b)).map(r=>[r.name,r.pulls.length]),[[firstName,2]]);
+  assert.deepEqual((await bookmarks(a)).map(r=>r.name).sort(),(realPublic?[firstName]:[firstName,'Edited during review']).sort());
   assert.equal(await b.locator('#pull-count').textContent(),'2');await b.locator('#add-pull').click();await a.waitForFunction(()=>document.querySelector('#pull-count').textContent==='3');
   await moveCursor(a);const creatorCursor=b.locator('#remote-cursors [data-cursor-session]');await creatorCursor.waitFor();await a.locator('#room-leave').click();await creatorCursor.waitFor({state:'detached'});await b.waitForFunction(()=>document.querySelectorAll('#room-session-list li[data-session]').length===2);
   assert.equal(await b.locator('#room-session-list [data-leader=true]').count(),0);

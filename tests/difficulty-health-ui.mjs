@@ -66,7 +66,8 @@ try{
   await page.locator('#empowered').click();assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'false');
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#difficulty').inputValue(),'');assert.ok(await page.locator('#route-health').isHidden());
   await page.locator('#difficulty').selectOption(String(choice.value));
-  await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');await page.waitForFunction(()=>document.querySelector('#map-image').getAttribute('href')?.includes('treevillage'));
+  await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');await page.locator('#route-save-confirm').click();
+  await page.waitForFunction(()=>document.querySelector('#map-image').getAttribute('href')?.includes('treevillage'));
   const stones=page.locator('#warpstones'),beguiler=page.locator('#illusions');
   assert.equal(await page.locator('#difficulty').inputValue(),'');
   assert.ok(await stones.isVisible()&&await beguiler.isVisible());
@@ -104,7 +105,8 @@ try{
   assert.ok(await beguiler.locator('.affix-override').isHidden());
   assert.equal(await page.locator('[data-illusion-badge]').count(),4);
   await page.locator('#difficulty').selectOption('27');
-  await page.locator('#dungeon').selectOption('Level.ID.ElfMines');await page.waitForFunction(value=>document.querySelector('#difficulty').value===value,String(choice.value));
+  await page.locator('#dungeon').selectOption('Level.ID.ElfMines');await page.locator('#route-save-discard').click();
+  await page.waitForFunction(value=>document.querySelector('#difficulty').value===value,String(choice.value));
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#difficulty').inputValue(),String(choice.value));assert.ok(await page.locator('#show-hp').isChecked());
   await page.locator('#dungeon').selectOption('Level.ID.DesertDunes');
   await page.locator(`#markers > g[data-placement="${chickenTarget.placementId}"]`).waitFor({state:'attached'});
@@ -180,7 +182,8 @@ try{
   assert.ok(await page.locator('#pull-tooltip .tip-score .health-value').count()>0);
   assert.equal(await page.locator('#pull-tooltip li .health-value').count(),0);
   await page.mouse.move(0,0);
-  await page.locator('#dungeon').selectOption('Level.ID.SandTomb');await page.waitForFunction(()=>document.querySelector('#difficulty option:nth-child(2)')?.textContent==='Normal');
+  await page.locator('#dungeon').selectOption('Level.ID.SandTomb');await page.locator('#route-save-discard').click();
+  await page.waitForFunction(()=>document.querySelector('#difficulty option:nth-child(2)')?.textContent==='Normal');
   assert.deepEqual(await page.locator('#difficulty option').allTextContents(),['Not selected','Normal','Hard','Nightmare']);
   await page.locator('#difficulty').selectOption({label:'Nightmare'});
   assert.ok(await page.locator('.modifiers').isHidden(),'Hide the empty affix group and its separator');

@@ -8,7 +8,7 @@ import {createTrysteroTransport} from './trystero-transport.js';
 
 // Each session owns its document/binding. The editor only borrows them while joined.
 export async function createRoomSession({code,role='player',name='Player',classId='',classes=[],initialPacket,storage,resolveOptions,
-  prepareOptions=async()=>{},transportFactory=createTrysteroTransport,connectionConfig={},onDocument=()=>{},onArchive=async()=>{},onState=()=>{},onStorage=()=>{},onPresence=()=>{},onKicked=async()=>{},cursorIntervalMs=50,intervalMs=5000,now=()=>Date.now()}) {
+  prepareOptions=async()=>{},transportFactory=createTrysteroTransport,connectionConfig={},onDocument=()=>{},onPreviousRoute=()=>{},onState=()=>{},onStorage=()=>{},onPresence=()=>{},onKicked=async()=>{},cursorIntervalMs=50,intervalMs=5000,now=()=>Date.now()}) {
   const roomId=roomCode(code),sessionId=uuid();checkRole(role);name=name.trim().slice(0,40)||'Player';
   const cached=await storage.loadRoom(roomId),participantId=cached?.participantId||uuid();
   let roomEpoch=initialPacket?1:cached?.roomEpoch||1,target=null,switching=false;
@@ -71,7 +71,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
     const previous=document,previousBinding=binding,nextBinding=storage.bind(next,onStorage);let installed=false;
     try{
       await nextBinding.flush();
-      if(replace&&previous){await previousBinding.flush();await onArchive(previous.snapshot());}
+      if(replace&&previous)await previousBinding.flush();
       if(closed)return;
       await saveMetadata(next.identity,epoch);if(closed)return;
       stopLocal?.();stopState?.();document=next;binding=nextBinding;identity=next.identity;roomEpoch=epoch;target=null;installed=true;
@@ -79,6 +79,10 @@ export async function createRoomSession({code,role='player',name='Player',classI
       stopLocal=next.subscribeLocalUpdates(packet=>{for(const [peerId,p] of peers)if(eligible(p))send(peerId,'DELTA',{},packet.bytes);});
       stopState=next.subscribeUpdates(()=>{invalidateCheck();emit();});invalidateCheck();
       onDocument(document,binding);emit();
+      if(replace&&previous&&identityKey(previous.identity)!==identityKey(next.identity)){
+        // A participant's library choice must never hold up the room's receive queue.
+        try{Promise.resolve(onPreviousRoute(previous.snapshot(),{local:switching})).catch(report);}catch(reason){report(reason);}
+      }
       if(previous){await previousBinding.dispose().catch(report);previous.dispose();}
     }finally{if(!installed){await nextBinding.dispose().catch(()=>{});next.dispose();}}
   }
@@ -146,7 +150,8 @@ export async function createRoomSession({code,role='player',name='Player',classI
     else if(h.type!=='DELTA'||p.member.role!=='player')return;
     await withRoute(h.identity,async(doc,archived)=>{
       doc.import({identity:h.identity,kind:h.type==='SNAPSHOT'?'snapshot':'update',bytes});
-      if(archived){const saved=storage.bind(doc);try{await saved.flush();await onArchive(doc.snapshot());}finally{await saved.dispose();}}
+      // Reconcile late edits in room history without changing anyone's library.
+      if(archived){const saved=storage.bind(doc);try{await saved.flush();}finally{await saved.dispose();}}
     });
     if(h.replyTo)p.archiveRequest=null;
     else send(peerId,'ACK',{identity:h.identity,roomEpoch:h.roomEpoch,replyTo:h.messageId});

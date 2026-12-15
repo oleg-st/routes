@@ -100,6 +100,13 @@ body.in-room{height:100dvh;display:flex;flex-direction:column}
 
 
 #dialog-content label[for="import-route-text"]{display:block;margin-bottom:8px}
+#route-save-dialog{width:min(440px,92vw);overflow-wrap:anywhere}
+#route-save-dialog .dialog-heading{margin-bottom:10px}
+#route-save-dialog p{color:#c3cdd5;font-size:13px;margin:0 0 20px}
+#route-save-dialog #route-save-error{color:#ffb6ae}
+.route-save-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#route-save-cancel{margin-right:auto}
+#route-save-confirm{min-width:76px}
 
 .tip-pack-status{align-items:center}.tip-pack-percent{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}.tip-pack li>span:not(.tip-pack-status){min-width:0;overflow-wrap:anywhere}
 

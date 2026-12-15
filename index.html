@@ -72,6 +72,18 @@
   <div id="chicken-tooltip" class="tooltip chicken-tooltip" role="dialog" aria-label="Chicken mobs" hidden></div>
 </main>
 <dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title"></h2><button id="close-dialog" class="square" aria-label="Close">×</button></div><div id="dialog-content"></div></dialog>
+<dialog id="route-save-dialog" aria-labelledby="route-save-title" aria-describedby="route-save-message">
+  <form method="dialog">
+    <div class="dialog-heading"><h2 id="route-save-title"></h2></div>
+    <p id="route-save-message"></p>
+    <p id="route-save-error" role="alert" hidden></p>
+    <div class="route-save-actions">
+      <button id="route-save-cancel" value="cancel">Cancel</button>
+      <button id="route-save-discard" value="discard">Don't Save</button>
+      <button id="route-save-confirm" class="primary" value="save" autofocus>Save</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -48,7 +48,8 @@ try{
     await page.locator('#export').click();await page.waitForFunction(()=>/^R[345]\./.test(window.copied));const encoded=await page.evaluate(()=>copied);
     await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
     assert.equal(await marker.getAttribute('data-drawing'),originalId);assert.equal(await marker.locator('title').textContent(),'Updated label');assert.equal((await points()).split(' ').length,3);
-    await page.locator('#import').click();await page.locator('#import-route-text').fill(encoded);await page.locator('#import-route-button').click();await page.locator('#dialog').waitFor({state:'hidden'});
+    await page.locator('#import').click();await page.locator('#import-route-text').fill(encoded);await page.locator('#import-route-button').click();
+    await page.locator('#route-save-discard').click();await page.locator('#dialog').waitFor({state:'hidden'});
     assert.notEqual(await marker.getAttribute('data-drawing'),originalId);assert.equal((await points()).split(' ').length,3);assert.equal(await marker.locator('title').textContent(),'Updated label');
     await page.locator('[data-action=rename]').click();assert.equal(await page.locator('#edit-pull-note').inputValue(),'Pull note 🐉');await page.locator('#close-dialog').click();
     await page.screenshot({path:`tmp/route-together-${url===origin?'server':'local'}.png`});assert.deepEqual(errors,[]);

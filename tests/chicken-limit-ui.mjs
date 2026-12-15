@@ -16,7 +16,11 @@ try{
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(url);await page.locator('#map-loading').waitFor({state:'hidden'});
     for(const [id,limit] of [['Level.ID.DesertDunes',2],['Level.ID.FrozenKingdom',4]]){
-      if(await page.locator('#dungeon').inputValue()!==id)await page.locator('#dungeon').selectOption(id);
+      if(await page.locator('#dungeon').inputValue()!==id){
+        const dirty=await page.locator('#save-route').isEnabled();
+        await page.locator('#dungeon').selectOption(id);
+        if(dirty)await page.locator('#route-save-discard').click();
+      }
       const placement=dungeons.find(d=>d.id===id).enemies[0].placementId;
       await page.locator(`#markers > g[data-placement="${placement}"]`).waitFor();
       await page.locator('#map-loading').waitFor({state:'hidden'});

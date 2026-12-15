@@ -92,6 +92,18 @@ try{
     storage.write=write;await binding.flush();check(binding.pending===0&&states.at(-1)==='saved','Retry failed');
     const recovered=RT.restoreRouteDocument(await storage.load(route.id),options);check(recovered.snapshot().name==='Retry me','Retry lost update');
     check(recovered.peerId!==doc.peerId&&recovered.identity.documentId===doc.identity.documentId,'Restore must keep lineage and use a fresh peer');
+    const discarded={dungeonId:route.dungeonId,routeId:route.id,bookmarkId:route.id};
+    await storage.setDraft('other','next',discarded);
+    check((await storage.library()).drafts[route.dungeonId].bookmarkId===route.id,'Discard must restore the saved version on dungeon return');
+    const copy=RT.createRouteDocument({...route,id:crypto.randomUUID()},options);
+    await storage.write(copy.exportSnapshot());await storage.linkCopy(copy.identity.routeId,route.id);
+    await storage.setDraft(route.dungeonId,copy.identity.routeId);
+    await storage.discardDraft(discarded);
+    check((await storage.library()).drafts[route.dungeonId]===copy.identity.routeId,'An older tab must not discard a newer draft');
+    check((await storage.copyLinks()).get(copy.identity.routeId)===route.id,'A recovered working copy points to the original bookmark');
+    check((await storage.loadWorkingCopy(route.id)).identity.routeId===copy.identity.routeId,'Repeated opens reuse the clean working copy');
+    check((await storage.load(route.id)).identity.documentId===identity.documentId,'Discard must retain the old room history');
+    copy.dispose();
     await binding.dispose();for(const d of [doc,peer,combined,spectator,recovered])d.dispose();storage.close();
     // Old localStorage remains untouched and must not be loaded by this build.
     localStorage.setItem('fellowship-atlas-v1',JSON.stringify(legacy));return {routeId:route.id,legacy:JSON.stringify(legacy)};

@@ -46,11 +46,14 @@ try{
   requests.length=0;
   await page.route('**/dungeon-TreeVillage.*.json',r=>r.fulfill({status:503,body:'Unavailable'}));
   await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');
+  await page.locator('#route-save-discard').click();
   await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Unable to load'));
   assert.equal(await page.locator('#dungeon').inputValue(),'Level.ID.ElfMines');
   assert.equal(await page.locator('#pull-count').textContent(),'2','failed switch preserves the previous route');
+  assert.ok(await page.locator('#save-route').isEnabled(),'failed switch leaves the unsaved draft intact');
   await page.unroute('**/dungeon-TreeVillage.*.json');
   await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');
+  await page.locator('#route-save-confirm').click();
   await page.waitForFunction(()=>document.querySelector('#map-image').getAttribute('href')?.includes('treevillage'));
   await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   assert.equal(dungeonRequests().length,1,'retry fetches the selected dungeon');
@@ -80,6 +83,7 @@ try{
   assert.equal(await shared.locator('#pull-count').textContent(),'2','reload preserves edits to the imported route');
   assert.equal(await shared.locator('#route-health strong').textContent(),formatHealth(expectedDPS),'DPS survives reload');
   await shared.locator('#dungeon').selectOption('Level.ID.TreeVillage');
+  await shared.locator('#route-save-discard').click();
   await shared.waitForFunction(()=>document.querySelector('#map-image').getAttribute('href')?.includes('treevillage'));
   await shared.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   await shared.reload();await shared.locator('#map-loading').waitFor({state:'hidden'});
@@ -148,7 +152,8 @@ try{
   const currentDungeons=JSON.parse(fs.readFileSync('data/dungeons.json'));
   const crown=currentDungeons.find(d=>d.id==='Level.ID.TreeVillage');
   const centurion=crown.enemies.find(p=>p.gameGuid==='7703f661-a7143563-8c54accf-8da0a70b');
-  await page.locator('#dungeon').selectOption(crown.id);await page.locator('#map-loading').waitFor({state:'hidden'});
+  await page.locator('#dungeon').selectOption(crown.id);await page.locator('#route-save-discard').click();
+  await page.locator('#map-loading').waitFor({state:'hidden'});
   const centurionMarker=page.locator(`#markers [data-placement="${centurion.placementId}"]`);
   await centurionMarker.waitFor({state:'attached'});
   await page.locator('#map-loading').waitFor({state:'hidden'});
@@ -156,7 +161,8 @@ try{
   assert.equal(await centurionMarker.count(),1);await centurionMarker.press('Enter');
   assert.equal(await centurionMarker.locator('.assigned-ring').count(),1);
   const xul=currentDungeons.find(d=>d.id==='Level.ID.SandTomb');
-  await page.locator('#dungeon').selectOption(xul.id);await page.locator('#map-loading').waitFor({state:'hidden'});
+  await page.locator('#dungeon').selectOption(xul.id);await page.locator('#route-save-discard').click();
+  await page.locator('#map-loading').waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.querySelector('#difficulty option:nth-child(2)')?.textContent==='Normal');
   await page.locator('#map-loading').waitFor({state:'hidden'});
   assert.deepEqual(await page.locator('#difficulty option').allTextContents(),['Not selected','Normal','Hard','Nightmare']);
