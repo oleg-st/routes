@@ -36,7 +36,7 @@ export function confirmedDeathSkips(log,rows,{key=(e,side)=>`${e[side+'ID']}:${e
     if(!members.length||members.some(r=>bosses.has(r.actorID)))continue;
     // The checkpoint/respawn sequence proves the skip without a final NPC HP
     // sample. Keep kills, Chicken targets and mobs engaged again later.
-    const skippedMembers=members.filter(r=>!chicken.has(r.key)&&!r.deaths.length&&lastSeen.get(r.key)<=end);
+    const skippedMembers=members.filter(r=>!chicken.has(r.key)&&!r.killed&&!r.deaths.length&&lastSeen.get(r.key)<=end);
     if(!skippedMembers.length)continue;
     const memberKeys=new Set(members.map(r=>r.key)),participants=new Set();
     // Direct hostile interactions (including pets) establish participation.

@@ -43,6 +43,29 @@ The **dense profile** (`route-dense.js`) knows the route schema:
   R5 introduces no rounding beyond the existing export rounding in
   `route-model.js`. Maps and standard drawing colors use short references.
 
+### Ordered Shroud and Warpstone actions
+
+The dense tail reserves two prefixes that cannot occur in a trimmed tuple.
+`0010` introduces the original eight-field mask and a typed action array.
+`01000` introduces a seven-field mask with packed actions implied in slot 12.
+Routes without explicit actions retain their original encoding. The current
+decoder reads both prefixes. Older planners need an update to open packed links.
+
+- A Warpstone uses two bits for the zero-based pair and one for the end.
+  The map supplies the coordinates. Routes using pairs beyond the first four
+  fall back to the original action array.
+- Gaps count preceding pulls. A single bit per action suffices when consecutive
+  gaps differ by zero or one, starting at zero. Otherwise the differences use
+  Exp-Golomb coding. Only mixed lists need a type bit. The drawing list supplies
+  the Shroud count and default order. Reordered Shrouds carry drawing indexes.
+- Standard Shrouds on one known map share a map ID and integer coordinate
+  width. Other drawings use the existing drawing codec. Difficulty variants
+  can share the short numeric level encoding, including variant zero.
+
+The Everdawn Grove #40 example in `tests/route-actions-codec.test.mjs` takes
+43 characters with just the pulls, 46 with five Warpstone trips, and 83 with
+all five trips and three Shrouds. The previous full code took 122 characters.
+
 The **generic profile** (`route-binary.js`) retains typed tuples, string
 references and ordered member coding. It also supports builds or dungeons that
 have no dense codebook yet. Older formats can still win on unusual content.

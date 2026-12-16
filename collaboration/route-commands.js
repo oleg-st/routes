@@ -1,8 +1,8 @@
 import {LoroMap} from 'loro-crdt';
-import {pullColor,packDifficulty,unpackDifficulty} from '../route-model.js';
+import {pullColor,nextPullColor,packDifficulty,unpackDifficulty} from '../route-model.js';
 import {activeDifficultyModifiers, defaultDifficultyModifiers, manualAffixKinds} from '../difficulty.js';
 import {assertPlayer, invariant, record, string, id, boolean, color, position, ids, uuid,
-  rows, order, deleted, visibleIds, existing, newId, targetIndex, insertOrdered, moveOrdered,
+  rows, order, deleted, visibleIds, existing, newId, targetIndex, insertEntry, assignShroudEntry, orderedEntries, moveEntry,
   pointIds, writePoint, writeMembership, MODIFIERS, isDeleted, markDeleted, readAffixOverrides} from './route-schema.js';
 
 const commandFields = {
@@ -11,9 +11,11 @@ const commandFields = {
   'add-pull': ['id', 'name', 'color', 'note', 'beforeId', 'afterId'],
   'update-pull': ['pullId', 'patch'], 'delete-pull': ['pullId'],
   'move-pull': ['pullId', 'beforeId', 'afterId'], 'assign-mobs': ['pullId', 'mobIds', 'toggle'],
+  'move-entry': ['kind', 'id', 'to'],
+  'add-warpstone': ['id', 'pair', 'end', 'at'], 'delete-warpstone': ['id'],
   'set-meta': ['patch'], 'set-excluded': ['mobId', 'excluded'], 'set-modifier': ['kind', 'patch'],
   'set-priority-target': ['mobId', 'priority'],
-  'add-drawing': ['id', 'mapId', 'kind', 'color', 'width', 'icon', 'text', 'points', 'pointIds'],
+  'add-drawing': ['id', 'mapId', 'kind', 'color', 'width', 'icon', 'text', 'points', 'pointIds', 'at'],
   'update-drawing': ['drawingId', 'patch'], 'delete-drawing': ['drawingId'],
   'insert-point': ['drawingId', 'id', 'position', 'beforeId', 'afterId'],
   'move-point': ['drawingId', 'pointId', 'position'], 'delete-point': ['drawingId', 'pointId'],
@@ -23,6 +25,10 @@ const commandFields = {
   'clear-route': [],
 };
 export const COMMAND_TYPES = Object.freeze(Object.keys(commandFields));
+function actionGap(doc, at = 0) {
+  invariant(Number.isInteger(at) && at >= 0 && at <= visibleIds(doc, 'pulls').length, 'Invalid action position.');
+  return at;
+}
 function shiftColors(doc, index, delta, value) {
   const map = doc.getMap('colors'), count = visibleIds(doc, 'pulls').length;
   if (delta > 0) {
@@ -130,20 +136,17 @@ function prepare(doc, c, context) {
     }
     case 'add-pull': {
       const key = newId(doc, 'pulls', c.id), live = visibleIds(doc, 'pulls');
+      invariant(!order(doc, 'pulls').toArray().includes(key), 'ID has already been used.');
       const index = targetIndex(live, c), name = string(c.name ?? '').trim(), note = string(c.note ?? '', 1_000_000);
-      let shade = c.color;
-      if (shade === undefined) {
-        let n = live.length; shade = pullColor(n);
-        const used = new Set(doc.getMap('colors').values());
-        while (used.has(shade)) shade = pullColor(++n);
-      }
+      const afterId = !live.includes(c.beforeId) && live.includes(c.afterId) ? c.afterId : undefined;
+      const shade = c.color === undefined ? nextPullColor(live.length, doc.getMap('colors').values()) : c.color;
       color(shade);
       return () => {
         shiftColors(doc, index, 1, shade);
         const row = rows(doc, 'pulls').ensureMergeableMap(key);
         row.set('name', name); row.set('customName', name !== '');
         row.ensureMergeableText('note').insert(0, note);
-        insertOrdered(doc, 'pulls', key, index);
+        insertEntry(doc, key, index, afterId);
         return key;
       };
     }
@@ -160,11 +163,35 @@ function prepare(doc, c, context) {
         if ('color' in patch) doc.getMap('colors').set(String(index), patch.color);
       };
     }
-    case 'move-pull': {
-      existing(doc, 'pulls', c.pullId);
-      invariant(c.beforeId !== c.pullId && c.afterId !== c.pullId, 'A pull cannot anchor itself.');
-      const target = targetIndex(visibleIds(doc, 'pulls').filter(key => key !== c.pullId), c);
-      return () => moveOrdered(doc, 'pulls', c.pullId, target);
+    case 'move-pull':
+    case 'move-entry': {
+      const byAnchor = c.type === 'move-pull', kind = byAnchor ? 'pull' : c.kind, key = id(byAnchor ? c.pullId : c.id);
+      if (kind === 'pull') existing(doc, 'pulls', key);
+      const entries = orderedEntries(doc), from = entries.findIndex(entry => entry.kind === kind && entry.id === key);
+      invariant(from !== -1, 'Route entry does not exist.');
+      let to = c.to;
+      if (byAnchor) {
+        invariant(c.beforeId !== key && c.afterId !== key, 'A pull cannot anchor itself.');
+        const remaining = entries.filter((_, i) => i !== from).map(entry => entry.kind === 'pull' ? entry.id : entry);
+        to = targetIndex(remaining, c);
+      }
+      invariant(Number.isInteger(to) && to >= 0 && to < entries.length, 'Invalid route entry position.');
+      return () => moveEntry(doc, entries, from, to);
+    }
+    case 'add-warpstone': {
+      const key = newId(doc, 'warpstones', c.id), at = actionGap(doc, c.at);
+      invariant(rows(doc, 'drawings').get(key)?.get('kind') !== 'invis', 'ID has already been used.');
+      context.warpstone(c.pair, c.end);
+      return () => {
+        const entryId = uuid();
+        rows(doc, 'warpstones').set(key, {pair: c.pair, end: c.end, entryId});
+        insertEntry(doc, entryId, at);
+        return key;
+      };
+    }
+    case 'delete-warpstone': {
+      existing(doc, 'warpstones', c.id);
+      return () => markDeleted(deleted(doc, 'warpstones'), c.id);
     }
     case 'delete-pull': {
       existing(doc, 'pulls', c.pullId);
@@ -243,6 +270,9 @@ function prepare(doc, c, context) {
     case 'add-drawing': {
       const key = newId(doc, 'drawings', c.id); context.map(id(c.mapId));
       invariant(['line', 'portal', 'invis', 'note'].includes(c.kind), 'Invalid drawing kind.');
+      invariant(c.kind === 'invis' || c.at === undefined, 'Only Shroud drawings have a route position.');
+      const at = c.kind === 'invis' ? actionGap(doc, c.at) : undefined;
+      if (c.kind === 'invis') newId(doc, 'warpstones', key);
       invariant(Array.isArray(c.points) && c.points.length <= 5000, 'Invalid drawing points.');
       const coordinates = c.points.map(position), count = coordinates.length;
       invariant(c.kind === 'line' ? count >= 2 : count === (c.kind === 'note' ? 1 : 2), 'Invalid point count.');
@@ -260,6 +290,7 @@ function prepare(doc, c, context) {
         row.ensureMergeableMap('pointsDeleted');
         coordinates.forEach((point, index) => writePoint(row, keys[index], point, index));
         order(doc, 'drawings').push(key);
+        if (c.kind === 'invis' && !context.deferActionOrder) insertEntry(doc, assignShroudEntry(doc, key), at);
         return key;
       };
     }
@@ -326,6 +357,7 @@ function prepare(doc, c, context) {
       return () => {if (c.deleteCount) text.delete(c.index, c.deleteCount); if (value) text.insert(c.index, value);};
     }
     case 'clear-route': return () => {
+      for (const {kind, id} of orderedEntries(doc)) if (kind === 'warpstone') markDeleted(deleted(doc, 'warpstones'), id);
       for (const group of ['pulls', 'drawings', 'markers']) for (const key of visibleIds(doc, group)) markDeleted(deleted(doc, group), key);
       for (const key of doc.getMap('colors').keys()) doc.getMap('colors').delete(key);
       for (const key of doc.getMap('assignments').keys()) doc.getMap('assignments').set(key, null);

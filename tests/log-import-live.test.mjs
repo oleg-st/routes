@@ -225,6 +225,8 @@ test('Chicken on an identified summon does not require or exclude a map placemen
     {fight:5,type:'summon',timestamp:140,sourceID:3,targetID:2,targetInstance:2},
     {fight:5,type:'cast',timestamp:150,sourceID:1,targetID:2,targetInstance:2,abilityGameID:1478},
   ]};
+  const ordinary=structuredClone(input);ordinary.events.at(-1).targetInstance=1;
+  input.events.splice(1,0,{fight:5,type:'death',timestamp:130,targetID:2,targetInstance:1});
   const options={dungeon,catalog,presets:{},dungeonData:'custom'};
   const result=await matchLiveLog(input,options);
   assert.equal(result.variants.length,1);
@@ -232,7 +234,6 @@ test('Chicken on an identified summon does not require or exclude a map placemen
   assert.deepEqual(Object.values(result.groups).flatMap(g=>g.excluded),[]);
   const unknown=structuredClone(input);unknown.events.at(-1).targetID=99;
   await assert.rejects(matchLiveLog(unknown,options),/Chicken target could not be identified/);
-  const ordinary=structuredClone(input);ordinary.events.at(-1).targetInstance=1;
   assert.deepEqual(Object.values((await matchLiveLog(ordinary,options)).groups).flatMap(g=>g.excluded),['static']);
 });
 
@@ -244,6 +245,7 @@ test('Chicken on a new boss add uses its unique replacement without excluding or
   const input={complete:true,reportCode:'example',fight,actors:[{id:1,type:'Player'},
     {id:2,type:'NPC',gameID:999},{id:3,type:'NPC',subType:'Boss',gameID:900},{id:4,type:'NPC',gameID:277}],events:[
     {...event,targetResources:resources(100)},
+    {fight:5,type:'death',timestamp:130,targetID:2,targetInstance:1},
     {...event,timestamp:140,targetID:3,targetResources:resources(10000),sourceResources:resources(10000)},
     {fight:5,type:'cast',timestamp:150,sourceID:1,targetID:2,targetInstance:2,abilityGameID:1478},
     {...event,timestamp:151,targetID:4,targetResources:resources(10010),sourceResources:resources(10000)},
@@ -311,6 +313,7 @@ test('Rapid Chicken casts exclude boss adds only when every feasible replacement
  const input={complete:true,reportCode:'example',fight:{...fight,endTime:10000,dungeonPulls:[{id:1,startTime:100,endTime:10000}]},
    actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:999},{id:3,type:'NPC',subType:'Boss',gameID:900},{id:4,type:'NPC',gameID:278}],events:[
      {...event,targetResources:resources(100)},
+     {fight:5,type:'death',timestamp:130,targetID:2,targetInstance:1},
      {...event,timestamp:3000,targetID:3,targetResources:resources(10000),sourceResources:resources(10000)},
      {fight:5,type:'cast',timestamp:3500,sourceID:1,targetID:2,targetInstance:2,abilityGameID:1478},
      {fight:5,type:'cast',timestamp:4500,sourceID:1,targetID:2,targetInstance:3,abilityGameID:1478},
@@ -320,7 +323,7 @@ test('Rapid Chicken casts exclude boss adds only when every feasible replacement
  const options={dungeon,catalog,presets:{},dungeonData:'custom'};
  for(const positionedSecondTarget of [false,true]){
    const log=structuredClone(input);
-   if(positionedSecondTarget)log.events.splice(3,0,{...event,timestamp:4000,targetInstance:3,targetResources:resources(10100)});
+   if(positionedSecondTarget)log.events.splice(4,0,{...event,timestamp:4000,targetInstance:3,targetResources:resources(10100)});
    const result=await matchLiveLog(log,options);
    assert.equal(result.variants.length,1);
    assert.deepEqual(Object.values(result.groups).flatMap(g=>g.enemies).sort(),['boss','static']);

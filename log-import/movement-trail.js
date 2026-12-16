@@ -4,6 +4,7 @@ export const movementPlayerColor=(player,heroes=[])=>{
 };
 
 import {mapViews,worldMapCoordinates,worldMapImage,drawingOnMap} from '../map-views.js';
+import {isWarpstoneUse} from './route-actions.js';
 
 // Preview evidence only: never treat straight lines between samples as navmesh
 // paths or save them as route annotations.
@@ -13,7 +14,7 @@ export function buildMovementTrail({fight,actors,events},trajectories,dungeon){
   const players=[];
   for(const row of trajectories.filter(r=>r.type==='Player'&&(!fight.friendlyPlayers||fight.friendlyPlayers.includes(r.actorID)))){
     const breaks=events.filter(e=>e.targetID===row.actorID&&
-      (e.type==='death'&&!e.fake||e.type==='resurrect'||e.type==='respawn'||e.type==='applydebuff'&&e.abilityGameID===1002176)).map(e=>e.timestamp);
+      (e.type==='death'&&!e.fake||e.type==='resurrect'||e.type==='respawn'||isWarpstoneUse(e)||e.type==='applydebuff'&&e.abilityGameID===1002176)).map(e=>e.timestamp);
     const segments=[];let segment=null,previous=null,previousMap=null,changeIndex=-1,lastKept=-Infinity;
     for(const p of row.positions){
       while(changeIndex+1<changes.length&&changes[changeIndex+1].timestamp<=p.t)changeIndex++;

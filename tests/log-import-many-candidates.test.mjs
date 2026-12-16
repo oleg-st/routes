@@ -16,6 +16,7 @@ test('More than 100 complete routes remain available through small independent r
       worldPosition:{x:x+side*100,y:0},mapPosition:{x:.5,y:.5},mapImageId:'map'});
     events.push({fight:1,timestamp:time,type:'damage',sourceID:1,targetID:i+2,targetInstance:1,
       sourceResources:{x:0,y:x,hitPoints:100,maxHitPoints:100},targetResources:{x:0,y:x,hitPoints:90,maxHitPoints:100}});
+    events.push({fight:1,timestamp:time+4000,type:'death',targetID:i+2,targetInstance:1});
   }
   const log={complete:true,reportCode:'test',fight:{id:1,name:'Test',startTime:0,endTime:70000,dungeonPulls:pulls},actors,events};
   const dungeon={id:'test',name:'Test',enemies,mapImages:[{id:'map',width:100,height:100,path:'test.png'}]};

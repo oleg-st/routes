@@ -251,6 +251,94 @@ function readDrawings(r,read,book){
   return drawings;
 }
 
+// Standard Shrouds on one map share their map, color and point format.
+// Use integer hundredths only when they restore the exact exported values.
+function packShrouds(drawings,book){
+  if(!drawings?.length)return null;
+  const map=book.maps.indexOf(drawings[0]?.[0]);
+  if(map<0)return null;
+  const values=[];
+  let max=1;
+  for(const row of drawings){
+    if(row.length!==4||row[0]!==book.maps[map]||row[1]!==2||row[3]!==drawingColors[2]||row[2].length!==2)return null;
+    for(const point of row[2]){
+      if(point.length!==2)return null;
+      for(const n of point){
+        const v=Math.round(n*100);
+        if(v<0||v>=10000000||v/100!==n)return null;
+        values.push(v);max=Math.max(max,v);
+      }
+    }
+  }
+  const w=new Writer(),width=32-Math.clz32(max);
+  w.golomb(map);w.golomb(drawings.length-1);w.uint(width,5);
+  for(const n of values)w.uint(n,width);
+  return w;
+}
+function readShrouds(r,book){
+  const map=book.maps[r.golomb()],count=r.golomb()+1,width=r.uint(5);
+  if(!map||!width||width>24||count>10000||count*4*width>r.remaining)throw invalid();
+  const point=()=>[r.uint(width)/100,r.uint(width)/100];
+  return Array.from({length:count},()=>[map,2,[point(),point()],drawingColors[2]]);
+}
+
+// Up to four pairs. The low bit selects A/B and the high two select the pair.
+// Every Shroud already has a drawing, normally in the same relative order.
+function writeActions(w,actions){
+  const shrouds=actions.filter(row=>row.length===2);
+  const warps=actions.length-shrouds.length;
+  const reordered=shrouds.some((row,i)=>i&&row[1]<shrouds[i-1][1]);
+  const adjacent=actions.every(([at],i)=>at-(actions[i-1]?.[0]??0)<=1);
+  w.golomb(warps);
+  if(shrouds.length>1)w.uint(reordered?1:0,1);
+  w.uint(adjacent?1:0,1);
+  let gap=0;
+  for(const [at,ref,end] of actions){
+    if(adjacent)w.uint(at-gap,1);else w.golomb(at-gap);
+    gap=at;
+    if(warps&&shrouds.length)w.uint(end===undefined?0:1,1);
+    if(end!==undefined)w.uint((ref-1)*2+end,3);
+    else if(reordered)w.golomb(ref);
+  }
+}
+function readActions(r,drawings,pullCount){
+  const refs=[];
+  drawings?.forEach((row,i)=>{if(row[1]===2)refs.push(i);});
+  const warps=r.golomb(),count=warps+refs.length;
+  if(!count||count>10000||count+3*warps>r.remaining)throw invalid();
+  const reordered=refs.length>1&&r.uint(1),adjacent=r.uint(1),actions=[];
+  let gap=0,shroud=0;
+  for(let i=0;i<count;i++){
+    gap+=adjacent?r.uint(1):r.golomb();if(gap>pullCount)throw invalid();
+    if(warps&&(!refs.length||r.uint(1))){
+      const entrance=r.uint(3);
+      actions.push([gap,(entrance>>1)+1,entrance&1]);
+    }else{
+      if(shroud>=refs.length)throw invalid();
+      actions.push([gap,reordered?r.golomb():refs[shroud]]);
+      shroud++;
+    }
+  }
+  if(shroud!==refs.length)throw invalid();
+  return actions;
+}
+
+// Log imports often identify both the difficulty and its variant. In a packed
+// tail, extend the short numeric form to cover that pair, including variant 0.
+function writeDifficulty(w,write,value,packed){
+  const variant=packed&&Array.isArray(value)&&value.length===2&&Number.isInteger(value[1])&&value[1]>=0&&value[1]<=0xffffffff;
+  const level=variant?value[0]:value;
+  if(!Number.isInteger(level)||level<0||level>=128){w.uint(0,1);write(value);return;}
+  w.uint(1,1);w.uint(level,7);
+  if(packed)w.uint(variant?1:0,1);
+  if(variant)w.golomb(value[1]);
+}
+function readDifficulty(r,read,packed){
+  if(!r.uint(1))return read();
+  const level=r.uint(7);
+  return packed&&r.uint(1)?[level,r.golomb()]:level;
+}
+
 function append(w,source){const bytes=source.bytes();for(let i=0;i<source.length;i++)w.uint((bytes[i>>3]>>(7-i%8))&1,1);}
 function writeSelection(w,tokens,dictionary){
   const ordinary=new Writer();writeMembers(ordinary,tokens);
@@ -268,7 +356,7 @@ function readSelection(r){
   return readOrder(r,members);
 }
 
-function encode(payload,dictionary,bookIndex,dungeonIndex,mode){
+function encode(payload,dictionary,bookIndex,dungeonIndex,mode,packed){
   const book=routeCodebooks[bookIndex].dungeons[dungeonIndex],w=new Writer(),write=metadataWriter(w);
   w.golomb(bookIndex);w.golomb(dungeonIndex);writeName(w,write,payload[3],book);
   const pulls=payload[4],placements=pulls.map(row=>placementsOf(row[0],dictionary));
@@ -280,16 +368,28 @@ function encode(payload,dictionary,bookIndex,dungeonIndex,mode){
     if(mode===0)writeMembers(w,pulls[i][0]);else writeOrder(w,placements[i]);
   }
   writePullMetadata(w,write,pulls);
-  const length=payload.length-5;w.uint(length,3);
+  const length=payload.length-5;
+  if(length>8)throw invalid();
   let mask=0;for(let i=0;i<length;i++)if(payload[i+5]!=null)mask|=1<<i;
-  w.uint(mask,length);
+  // Trimmed tails never have a nonzero length with an empty presence mask.
+  // 0010 is the original action array. 01000 implies packed actions in slot 12
+  // and a seven-bit presence mask for the other fields.
+  if(packed){w.uint(2,3);w.uint(0,2);w.uint(mask&127,7);}
+  else{
+    if(length===8){w.uint(1,3);w.uint(0,1);}else w.uint(length,3);
+    w.uint(mask,length);
+  }
   for(let i=0;i<length;i++)if(mask&(1<<i)){
     const value=payload[i+5];
-    if(i===0)writeDrawings(w,write,value,book);
+    if(i===0){
+      if(packed)w.uint(packed.shrouds?1:0,1);
+      if(packed?.shrouds)append(w,packed.shrouds);else writeDrawings(w,write,value,book);
+    }
+    else if(i===7&&packed)append(w,packed.actions);
     else if(i===1||i===6)writeSelection(w,value,dictionary);
     else if(i===2)writeMods(w,write,value,book);
     else if(i===3){if(value!==1)throw invalid();}
-    else if(i===5){const small=Number.isInteger(value)&&value>=0&&value<128;w.uint(small?1:0,1);if(small)w.uint(value,7);else write(value);}
+    else if(i===5)writeDifficulty(w,write,value,!!packed);
     else write(value);
   }
   return w.bytes();
@@ -304,7 +404,15 @@ export function denseRouteCandidates(payload,dictionary){
   const book=routeCodebooks[bookIndex].dungeons[dungeonIndex];
   const modes=[0,1];
   if(book.size<=MAX_MEMBERS&&payload[4].every(row=>placementsOf(row[0],dictionary).every(id=>id<book.size)))modes.push(2,3,4);
-  return modes.map(mode=>encode(payload,dictionary,bookIndex,dungeonIndex,mode));
+  // Preserve the wire format of routes without explicit actions. If a future
+  // dungeon has more than four pairs, retain its full pair IDs as metadata.
+  const steps=payload[12];
+  let packed;
+  if(steps?.length&&steps.every(row=>row.length===2||row[1]<=4)){
+    packed={shrouds:packShrouds(payload[5],book),actions:new Writer()};
+    writeActions(packed.actions,steps);
+  }
+  return modes.map(mode=>encode(payload,dictionary,bookIndex,dungeonIndex,mode,packed));
 }
 export function decodeDenseRoute(bytes){
   if(bytes.length>LIMIT)throw invalid();
@@ -321,10 +429,17 @@ export function decodeDenseRoute(bytes){
     if(total>10000)throw invalid();pulls.push([members]);
   }
   readPullMetadata(r,read,pulls);
-  const length=r.uint(3),mask=r.uint(length),tail=[];
+  let length=r.uint(3),mask=r.uint(length);
+  const packed=length===2&&!mask;
+  if(packed){length=8;mask=r.uint(7)|128;}
+  else if(length===1&&!mask){length=8;mask=r.uint(length);}
+  const tail=[];
   for(let i=0;i<length;i++){
     if(!(mask&(1<<i))){tail.push(null);continue;}
-    tail.push(i===0?readDrawings(r,read,book):i===1||i===6?readSelection(r):i===2?readMods(r,read,book):i===3?1:i===5&&r.uint(1)?r.uint(7):read());
+    if(i===0)tail.push(packed&&r.uint(1)?readShrouds(r,book):readDrawings(r,read,book));
+    else if(i===7&&packed)tail.push(readActions(r,tail[0],count));
+    else if(i===5)tail.push(readDifficulty(r,read,packed));
+    else tail.push(i===1||i===6?readSelection(r):i===2?readMods(r,read,book):i===3?1:read());
   }
   r.end();const payload=[book.id,root.build,'m1',name,pulls,...tail];
   if(new TextEncoder().encode(JSON.stringify(payload)).length>LIMIT)throw new Error('Route is too large (maximum 3 MB).');

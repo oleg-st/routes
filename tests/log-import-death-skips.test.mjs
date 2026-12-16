@@ -83,6 +83,7 @@ test('Death-skip omissions cannot pay for missing members of an ordinary killed 
       const result=await matchLiveLog(log,{dungeon,catalog,presets:{}});
       assert.deepEqual(result.inferredPlacements,['kill-unobserved-0'],'the existing single-sibling hypothesis still needs review');
       assert.match(result.assumption,/one unobserved pack member/);
+      assert.deepEqual(Object.values(result.groups).flatMap(g=>g.enemies),['kill'],'a missing sibling cannot earn points');
     }
   }
 });

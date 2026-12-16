@@ -1,4 +1,5 @@
 import {requiresPlayerContact} from './activation.js';
+import {isWarpstoneUse} from './route-actions.js';
 
 const clamp=n=>Math.max(0,Math.min(1,n));
 const at=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
@@ -58,7 +59,7 @@ export function createGapApproach({packs,trajectories,events=[],invisibility=[],
   const segments=[],cache=new Map(),byID=new Map(packs.map(p=>[p.id,p]));
   const blocked=(row,start,end)=>row.deaths.some(d=>d.timestamp>=start&&d.timestamp<=end)||
     events.some(e=>e.timestamp>=start&&e.timestamp<=end&&(e.type==='mapchange'||
-      [1506,1002176].includes(e.abilityGameID)&&(e.sourceID===row.actorID||e.targetID===row.actorID)))||
+      (isWarpstoneUse(e)||[1506,1002176].includes(e.abilityGameID))&&(e.sourceID===row.actorID||e.targetID===row.actorID)))||
     row.type==='Player'&&invisibility.some(v=>v.playerID===row.actorID&&(v.start?.time??-Infinity)<end&&(v.end?.time??Infinity)>start);
   for(const row of trajectories){
     if(!['Player','NPC'].includes(row.type))continue;

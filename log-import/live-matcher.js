@@ -12,6 +12,7 @@ import {chickenReplacements} from './chicken-replacements.js';
 import {modifierEvidence,createEmpoweredConstraint,loggedDifficultyVariant} from './modifier-evidence.js';
 import {extractInvisibility,createVisibilityIndex} from './invisibility.js';
 import {extractPortals} from './portals.js';
+import {extractWarpstones} from './route-actions.js';
 import {bossIntervals,outsideBossCombat,deduplicateRelicUsages} from './route-relics.js';
 import {firstEngagements,engagementSegmentIndex} from './intended-pulls.js';
 import {matchingConfig} from './matching-config.js';
@@ -24,7 +25,7 @@ import {encounterIdentity} from './boss-encounters.js';
 import {createNeighborApproach} from './neighbor-approach.js';
 import {confirmedDeathSkips} from './death-skips.js';
 import {createDeathSkipAssignment} from './death-skip-assignment.js';
-import {abandonedPullSurvivors} from './pull-survivors.js';
+import {unconfirmedPullEnemies} from './pull-survivors.js';
 import {populationPositions} from '../difficulty.js';
 
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -49,7 +50,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   }).filter(p=>p.placements.length),{dungeonID:dungeon.id,catalog,dungeonData});
   const packByID=new Map(packs.map(p=>[p.id,p])),packByPlacement=new Map(packs.flatMap(p=>p.placements.map(m=>[m.placementId,p])));
   const staticTypes=new Set(packs.flatMap(p=>Object.keys(p.counts).map(Number)));
-  const chickenCasts=events.filter(e=>e.fight===fight.id&&e.type==='cast'&&e.abilityGameID===1478);
+  const chickenCasts=events.filter(e=>e.fight===fight.id&&!e.fake&&e.type==='cast'&&e.abilityGameID===1478);
   const chickenKeys=new Set(chickenCasts.map(e=>`${e.targetID}:${e.targetInstance??1}`));
   const replacements=chickenReplacements(chickenCasts,npcRows);
   let rows=npcRows;
@@ -87,9 +88,10 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
     }))summons.add(row.key);
   }
   rows=rows.filter(r=>staticTypes.has(r.gameID)&&!summons.has(r.key));
-  const pullSurvivors=abandonedPullSurvivors(log,rows,encounters),survivorKeys=new Set(pullSurvivors.map(r=>r.key));
   const deathSkipEncounters=confirmedDeathSkips(log,rows,{...encounters,dungeonID:dungeon.id});
   const deathSkips=deathSkipEncounters.flatMap(s=>s.enemyKeys.map(key=>({key,pullID:s.pullID,reason:'survived-death-skip'}))),skippedKeys=new Set(deathSkips.map(r=>r.key));
+  const pullSurvivors=unconfirmedPullEnemies(log,rows,{chickenKeys,skippedKeys});
+  const omittedKeys=new Set([...skippedKeys,...pullSurvivors.map(r=>r.key)]);
   // Skipped observations still constrain identity and reserve distinct map
   // positions, but do not require their untouched siblings to be observed.
   // A known summon can be Chickenized, but has no original map placement.
@@ -200,7 +202,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
       if(!skipped.some(r=>r.key===key))skipped.push({key,name:'Unknown Chicken target',pull:engagementSegmentIndex(pullSegments,c.timestamp)+1,reason:'Original map enemy could not be identified'});
     }
     if(!assignments.length)throw new Error('No enemies could be matched. Download import diagnostics to investigate.');
-    partial={matched:assignments.filter(a=>!skippedKeys.has(a.key)).length,skipped};
+    partial={matched:assignments.filter(a=>!omittedKeys.has(a.key)).length,skipped};
     const packIDs=[...new Set(assignments.map(a=>packByPlacement.get(a.placementId).id))];
     candidates.push({packIDs,assignments,reverse:scoreReverseApproach(reverse,packIDs)});
   }
@@ -281,17 +283,14 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   // review step still has only a few packs. Keep every candidate for review.
   const gapCount=c=>new Set(c.assignments.filter(a=>a.gap||a.neighbor).map(a=>packByPlacement.get(a.placementId).id)).size;
   candidates.sort((a,b)=>gapCount(a)-gapCount(b)||compareReverseRank(a,b));
-  for(const c of candidates)c.routeAssignments=[...Map.groupBy(c.assignments,a=>packByPlacement.get(a.placementId).id).values()]
-    // Complete candidates passed the joint whole-pack engagement checks.
-    .flatMap(as=>as.some(a=>!a.inferred&&!skippedKeys.has(a.key)&&!survivorKeys.has(a.key))?as:[])
-    // Match the complete observed pack before removing its surviving members.
-    // Their identities still reserve map positions; they are not Chickens.
-    .filter(a=>!survivorKeys.has(a.key)&&!skippedKeys.has(a.key));
-  const inferredPlacements=[...new Set(candidates.flatMap(c=>c.routeAssignments.filter(a=>a.inferred).map(a=>a.placementId)))];
+  // Reserve positions using the entire observed pack. Only confirmed members
+  // enter the route, even when a missing sibling helped identify that pack.
+  for(const c of candidates)c.routeAssignments=c.assignments.filter(a=>!a.inferred&&!omittedKeys.has(a.key));
+  const inferredPlacements=[...new Set(candidates.flatMap(c=>c.assignments.filter(a=>a.inferred).map(a=>a.placementId)))];
   const movementHypotheses=[...new Map(candidates.flatMap(c=>c.assignments.filter(a=>a.gap).map(a=>[`${a.placementId}|${a.gap.key}|${a.gap.start}`,{placementId:a.placementId,pack:packByPlacement.get(a.placementId).number,...a.gap}]))).values()];
   const neighborHypotheses=[...new Map(candidates.flatMap(c=>c.assignments.filter(a=>a.neighbor).map(a=>[a.placementId,{placementId:a.placementId,pack:packByPlacement.get(a.placementId).number,source:a.neighbor}]))).values()];
   const assumption=[partial?`Partial import: ${partial.matched} enemies matched, ${partial.skipped.length} observations skipped. Pack membership and ambiguous positions need manual review.${partial.skipped.length?' Skipped: '+[...Map.groupBy(partial.skipped,r=>r.name)].map(([name,rs])=>`${name} ×${rs.length}`).join(', ')+'.':''}`:null,
-    inferredPlacements.length?'Each candidate includes one unobserved pack member by the whole-pack rule. It may instead be absent or replaced; choose only if you accept this intended-route hypothesis.':null,
+    inferredPlacements.length?'Matching assumed one unobserved pack member. That enemy is omitted from the route.':null,
     movementHypotheses.length?`Possible approach to ${[...new Set(movementHypotheses.map(h=>h.pack))].join(', ')} is estimated across gaps in the log. The actual path is unknown; review this movement hypothesis before accepting.`:null].filter(Boolean).join(' ')||null;
   const groups={},variants=[],groupByIdentity=new Map(),variantByPulls=new Map(),first=firstEngagements(events,{fightID:fight.id,actors,key:encounters.key});
   // Only highlight openings for ordinary, complete matches. Use original NPC
@@ -332,6 +331,7 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
       if(spawns.length>1&&costs.some(row=>row.filter(v=>v===Math.min(...row)).length!==1))throw new Error('Mini-boss positions are ambiguous in this log.');
       const {columns}=minimumAssignment(costs);
       for(const [i,npc]of npcs.entries()){
+        if(!npc.killed)continue;
         const id=spawns[columns[i]].placementId,segment=engagementSegmentIndex(pullSegments,npc.firstTime);
         groups[id]={id,label:kind==='ghorn'?'Ghorn':'Witch',enemies:[id],excluded:[],empowered:[]};pulls[segment].groups.push(id);
       }
@@ -367,7 +367,10 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   }
   const portals=extractPortals(events,{fightID:fight.id,players,endTime:fight.endTime});
   const intervals=bossIntervals(events,fight.id,fight.endTime),view=mapViews(dungeon)[0];
-  const usages=deduplicateRelicUsages([...invisible.usages.map(u=>({...u,kind:'invis'})),...portals.usages].filter(u=>outsideBossCombat(u,intervals)));
+  const warpstoneUsages=extractWarpstones(log,dungeon);
+  const usages=deduplicateRelicUsages([...invisible.usages,...portals.usages].filter(u=>outsideBossCombat(u,intervals)),{
+    shroudGap:time=>kept.findLastIndex(i=>pullSegments[i].startTime<time),
+  });
   const skippedRelics=[];
   const drawings=usages.flatMap((u,i)=>{
     const endpoints=[u.start,u.end].map(b=>{
@@ -384,7 +387,8 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
       return [];
     }
     return [{id:`log-${u.kind}-${i}`,mapId:view.id,kind:u.kind,color:u.kind==='portal'?'#70d9ff':'#bb86fc',
-      points:endpoints.map(b=>b.point),afterTime:(u.end.time-fight.startTime)/1000}];
+      points:endpoints.map(b=>b.point),afterTime:(u.end.time-fight.startTime)/1000,
+      ...(u.kind==='invis'?{usedAt:(u.start.time-fight.startTime)/1000}:{})}];
   });
   const relicWarning=skippedRelics.length?`${skippedRelics.length} relic marker${skippedRelics.length===1?' was':'s were'} omitted because the recorded positions could not be placed reliably on the map. Add the missing portal or invisibility marker manually.`:null;
   const fires=view?mapCampfires(dungeon,view):[];
@@ -396,10 +400,10 @@ export async function matchLiveLog(log,{dungeon,catalog,presets,dungeonData,sign
   }
   drawings.sort((a,b)=>a.afterTime-b.afterTime);
   return {id:`${log.reportCode}-${fight.id}`,live:true,...(partial?{partial}:{}),assumption:[assumption,relicWarning].filter(Boolean).join(' ')||null,...(skippedRelics.length?{skippedRelics}:{}),inferredPlacements,movementHypotheses,...(neighborRadius?{neighborHypotheses}:{}),dungeonData,title:dungeon.name,dungeonID:dungeon.id,reportCode:log.reportCode,fightID:fight.id,
-    difficulty: fight.difficultyLevel,...(difficultyVariant===undefined?{}:{difficultyVariant}),
+    difficulty: fight.difficultyLevel,...(difficultyVariant===undefined?{}:{difficultyVariant}),warpstoneUsages,
     duration:Math.round((fight.endTime-fight.startTime)/1000),groups,variants,drawings,movementTrail:buildMovementTrail(log,trajectories,dungeon),deathSkips,deathSkipEncounters,...(pullSurvivors.length?{pullSurvivors}:{}),shadow:affixes.shadowlord.active===true,empowered:affixes.empowered.active===true,
     replacement:Object.fromEntries(['ghorn','witch'].map(k=>[k,{active:affixes[k].active===true}])),
     note:'Matched from the selected log using current dungeon data. Packs stay in their first pull; repeated attempts are omitted.'+
-      (pullSurvivors.length?` ${pullSurvivors.length} enemies left alive after failed pulls are omitted.`:'')};
+      (pullSurvivors.length?` ${pullSurvivors.length} enemies without a confirmed kill omitted.`:'')};
   }
 }

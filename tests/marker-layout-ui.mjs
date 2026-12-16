@@ -28,9 +28,15 @@ try{
     assert.ok(Math.abs(shifted.y-original.y-60)<1);
     assert.ok(Math.abs(shifted.width-original.width)<.01);
     assert.notEqual(await page.locator('#map').getAttribute('viewBox'),view);
-    // Selection still follows the moved on-screen icon.
+    // Selection still follows the moved on-screen icon. Assigning a pack or
+    // selecting a pull shouldn't rebuild unrelated portraits.
+    const other=await page.locator('#markers > g').last().elementHandle();
     await page.mouse.click(shifted.x+shifted.width/2,shifted.y+shifted.height/2);
     assert.ok(await page.locator('#markers .assigned-ring').count()>0);
+    assert.ok(await other.evaluate(node=>node.isConnected&&!node.querySelector('.assigned-ring')));
+    const assigned=await marker.elementHandle();
+    await page.locator('.pull-card').first().click();
+    assert.ok(await assigned.evaluate(node=>node.isConnected&&!!node.querySelector('.assigned-ring')));
     // Zoom updates layout/size while retaining the SVG nodes and images.
     const diameter=await ring.evaluate(node=>node.getBoundingClientRect().width);
     const zoomHandle=await marker.elementHandle(),portrait=await marker.locator('image').elementHandle();
@@ -63,6 +69,11 @@ try{
         compare(await geometry(),fast,'cached geometry equals a full render');
       }
     }
+    // Changing membership while filtering requires a new visible set.
+    await page.locator('#hide-unselected').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('input'));});
+    assert.ok(await page.locator('#markers .assigned-ring').count()>0);
+    await marker.press('Enter');
+    assert.equal(await page.locator('#markers > g').count(),0);
     assert.deepEqual(errors,[]);await page.close();
   }
   console.log('Marker UI passed in server and local modes: zoom reuses nodes, geometry matches full rendering, no settling jumps, and pan/hit testing stays correct.');

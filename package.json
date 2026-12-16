@@ -14,7 +14,7 @@
     "test:health:browser": "node tests/difficulty-health-ui.mjs",
     "test:crdt:browser": "node tests/route-crdt-browser.mjs",
     "test:storage:browser": "node tests/route-storage-browser.mjs",
-    "test:editor": "node tests/route-ui.mjs && node tests/drawing-ui.mjs && node tests/pull-split-ui.mjs && node tests/transfer-ui.mjs && node tests/route-together-ui.mjs",
+    "test:editor": "node tests/route-ui.mjs && node tests/drawing-ui.mjs && node tests/route-actions-ui.mjs && node tests/pull-labels-ui.mjs && node tests/marker-layout-ui.mjs && node tests/pull-split-ui.mjs && node tests/transfer-ui.mjs && node tests/route-together-ui.mjs",
     "test:legacy:browser": "node tests/route-legacy-browser.mjs",
     "bench:routes": "node scripts/benchmark-route-codecs.mjs",
     "test:keyboard": "node tests/keyboard-ui.mjs",

@@ -181,6 +181,7 @@ test('Live matcher excludes a game-data summon while preserving the static insta
       {fight:5,type:'damage',timestamp:0,sourceID:3,targetID:2,targetInstance:1,sourceResources:resources(0),targetResources:resources(0)},
       {...cast,sourceResources:resources(0)},
       {fight:5,type:'damage',timestamp:15000,sourceID:3,targetID:2,targetInstance:2,sourceResources:resources(0),targetResources:resources(4000)},
+      ...[1,2].map(targetInstance=>({fight:5,type:'death',timestamp:18000,targetID:2,targetInstance})),
     ]};
   const options={dungeon,catalog,presets:{},dungeonData:'custom'};
   const result=await matchLiveLog(log,options);

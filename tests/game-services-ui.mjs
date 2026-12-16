@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
 import {campfires} from '../data/map-campfires.js';
+import {mapViews} from '../local-map-views.js';
 import {modifierAvailable} from '../game-scoring.js';
 const server=spawn(process.execPath,['scripts/server.mjs'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','pipe']});
 let browser;
@@ -22,7 +23,10 @@ try{
  }
  const dungeons=JSON.parse(fs.readFileSync('data/dungeons.json')),presets=JSON.parse(fs.readFileSync('data/modifier-placements.json'));
  for(const d of dungeons){
-  await page.locator('#dungeon').selectOption(d.id);await page.locator('#map-loading').waitFor({state:'hidden'});
+  await page.locator('#dungeon').selectOption(d.id);
+  // Two consecutive maps may have the same number of campfires.
+  await page.waitForFunction(path=>document.querySelector('#map-image')?.getAttribute('href')===path,mapViews(d)[0].path);
+  await page.locator('#map-loading').waitFor({state:'hidden'});
   await page.waitForFunction(count=>document.querySelectorAll('[data-campfire]').length===count,campfires[d.id].length);
   assert.equal(await page.locator('[data-campfire]').count(),campfires[d.id].length,d.name);
   assert.equal(await page.locator('#map-start [aria-label="Dungeon start"]').count(),1,d.name+' start');
@@ -49,6 +53,8 @@ try{
    // Nearby portals from different pairs in Wyrmheart need separate hover targets.
    const hits=page.locator('.warpstone-hit');
    assert.equal(await hits.count(),d.warpstones.length*2,d.name);
+   const labels=await page.locator('[data-warpstone]').evaluateAll(ends=>ends.map(e=>[e.getAttribute('aria-label'),e.querySelector('text').textContent]));
+   assert.deepEqual(labels,d.warpstones.flatMap((_,i)=>['A','B'].map(end=>['Warpstone '+(i+1)+end,String(i+1)])),d.name+' entrance labels');
    const pairs=await page.locator('.warpstone-pair').evaluateAll(groups=>groups.map(group=>({
     color:group.dataset.color,link:getComputedStyle(group.querySelector('.warpstone-link')).stroke,
     rims:[...group.querySelectorAll('.warpstone-rim')].map(rim=>getComputedStyle(rim).stroke),

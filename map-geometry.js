@@ -8,6 +8,74 @@ export function pullOutline(points,padding){
   return [...half(sorted).slice(0,-1),...half([...sorted].reverse()).slice(0,-1)];
 }
 
+// Only the label moves. Use the already positioned entrance ovals, padded
+// by the number's radius, its stroke and a small gap in screen pixels.
+export function pullLabelPosition(x,y,stones,unit,badge){
+  if(!stones.length)return [x,y];
+  const rx=12*stones[0].size+14*unit,ry=17*stones[0].size+14*unit;
+  const covers=(dx,dy)=>(dx/rx)**2+(dy/ry)**2<1;
+  if(!stones.some(({point:[sx,sy]})=>covers(x-sx,y-sy)||badge&&covers(x+badge[0]-sx,y+badge[1]-sy)))return [x,y];
+
+  // Only for a collision, find the shortest clear shift along either axis.
+  // Merge overlapping intervals so the shift can't cover a second entrance.
+  const xs=[],ys=[];
+  function block(dx,dy){
+    if(Math.abs(dy)<ry){
+      const span=rx*Math.sqrt(1-(dy/ry)**2);
+      xs.push([dx-span,dx+span]);
+    }
+    if(Math.abs(dx)<rx){
+      const span=ry*Math.sqrt(1-(dx/rx)**2);
+      ys.push([dy-span,dy+span]);
+    }
+  }
+  for(const {point:[sx,sy]} of stones){
+    block(sx-x,sy-y);
+    if(badge)block(sx-x-badge[0],sy-y-badge[1]);
+  }
+  function shift(ranges){
+    let left=0,right=-Infinity;
+    for(const [a,b] of ranges.sort((a,b)=>a[0]-b[0])){
+      if(a>right){
+        if(right>=0)break;
+        left=a;
+      }
+      right=Math.max(right,b);
+    }
+    return -left<right?left:right;
+  }
+  const dx=shift(xs),dy=shift(ys);
+  return Math.abs(dx)<Math.abs(dy)?[x+dx,y]:[x,y+dy];
+}
+
+// Use the original map positions so zoom and portrait separation cannot
+// reverse a Shroud. Targets are either one entrance or the next pull's mobs.
+export function shroudDestination(points,targets){
+  if(points.length!==2||!targets.length)return null;
+  const [a,b]=points.map(([x,y])=>targets.reduce((nearest,[mx,my])=>
+    Math.min(nearest,(mx-x)**2+(my-y)**2),Infinity));
+  return a===b?null:a<b?0:1;
+}
+
+// Marker coordinates are in pixels along the A → B axis. Move the entire
+// arrowhead back past any portraits covering it, starting nearest the exit.
+export function warpstoneArrowTip(markers,{length,padding,head,y,reverse}){
+  const blocked=[];
+  for(const marker of markers){
+    const x=reverse?length-marker.x:marker.x,dy=(reverse?-marker.y:marker.y)-y;
+    const r=marker.r+head*.42+2;
+    if(Math.abs(dy)>=r||x+r+head<length/2)continue;
+    const reach=Math.sqrt(r*r-dy*dy);
+    blocked.push([x-reach,x+reach+head]);
+  }
+  let tip=length-padding;
+  for(const [start,end] of blocked.sort((a,b)=>b[1]-a[1])){
+    if(end<tip)break;
+    tip=Math.min(tip,start);
+  }
+  return Math.max(tip,length/2+head/2);
+}
+
 // Resolve collisions in display space, starting from the source on every zoom.
 // A displacement limit keeps dense groups near their real positions. Crowded
 // overviews may retain some overlap rather than pushing icons across the map.

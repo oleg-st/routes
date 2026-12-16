@@ -55,6 +55,7 @@ test('Stormwatch imports full active packs, including unselected candidates, and
         const copy={...event(1100,tagged,++target.instance),targetID:target.actor.id};
         input.events.push(copy,{...copy,timestamp:1101,type:'applybuff',positionOnly:true,abilityGameID:mirrorImageEffectID});
       }
+      input.events.push(...input.events.filter(e=>e.type==='damage').map(({targetID,targetInstance})=>({fight:5,type:'death',timestamp:2000,targetID,targetInstance})));
       const result=await match(input);
       assert.equal(result.difficultyVariant,variant);
       assert.deepEqual(pulls(result),[{id:'segment-1',enemies:members.map(p=>p.placementId).sort()}]);
@@ -66,7 +67,7 @@ test('A pack connected only through a conditional enemy can be pulled separately
   const peak=correctDungeon(JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id==='Level.ID.SnowPeak'),'custom');
   const guard=peak.enemies.find(p=>p.basePackId&&p.id==='mc-bloodguard');
   assert.ok(peak.enemies.some(p=>p.packId===guard.packId&&p.illusionOnly));
-  const input=log([{...event(1000,guard),targetID:4}]);
+  const input=log([{...event(1000,guard),targetID:4},{fight:5,type:'death',timestamp:2000,targetID:4}]);
   input.actors.push({id:4,type:'NPC',gameID:catalog.get(guard.id).gameId});
   const options={dungeon:peak,catalog,presets:{},dungeonData:'custom'};
   assert.deepEqual(pulls(await matchLiveLog(input,options)),[{id:'segment-1',enemies:[guard.placementId]}]);
@@ -161,6 +162,7 @@ test('Damage after Brogg retreats does not put the final encounter ahead of inte
     {type:'dungeonencounterend',timestamp:5000,fight:5,encounterID:133},
     {...event(11000,final),sourceResources:resource(bridge)},
     ...trash.map((p,i)=>({...event(21000,p),targetID:10+i})),
+    ...trash.map((_,i)=>({fight:5,type:'death',timestamp:22000,targetID:10+i})),
     {type:'dungeonencounterstart',timestamp:50000,fight:5,encounterID:133},event(51000,final),
     {type:'dungeonencounterend',timestamp:59000,fight:5,encounterID:133},
   ]);

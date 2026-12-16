@@ -131,7 +131,7 @@ try{
   assert.match(await page.locator('#warpstones').getAttribute('title'),/normally on at E17A/);
   await page.locator('#difficulty').selectOption('17-2');
   assert.equal(await page.locator('#stormSurge').count(),0);
-  assert.ok(await page.locator('#difficulty-affixes').isHidden());
+  assert.equal(await page.locator('#difficulty').getAttribute('title'),'');
   assert.equal(await page.locator('#witch').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#difficulty option:checked').textContent(),'E17C');
   assert.equal(await page.locator('[data-warpstone]').count(),0);

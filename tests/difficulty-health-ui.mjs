@@ -33,6 +33,7 @@ try{
    }
   }
   await page.locator('#empowered').click();assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'false');
+  await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
   assert.equal(await page.locator('#difficulty').inputValue(),String(choice.value));assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'false');
   assert.ok(await page.locator('#empowered .affix-override').isVisible());
@@ -64,6 +65,7 @@ try{
   assert.equal(await page.locator('#pack-health text').count(),0);assert.equal(await page.locator('#inspector .health-value').count(),0);
   assert.ok(await page.locator('#empowered').isEnabled());assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'true');
   await page.locator('#empowered').click();assert.equal(await page.locator('#empowered').getAttribute('aria-pressed'),'false');
+  await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#difficulty').inputValue(),'');assert.ok(await page.locator('#route-health').isHidden());
   await page.locator('#difficulty').selectOption(String(choice.value));
   await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');await page.locator('#route-save-confirm').click();
@@ -78,20 +80,36 @@ try{
   assert.equal(await page.locator('[data-warpstone]').count(),6);
   await beguiler.click();
   assert.equal(await page.locator('[data-illusion-badge]').count(),4);
-  assert.match(await page.locator('#difficulty-affixes').textContent(),/E39 target preview/);
+  assert.match(await page.locator('#difficulty').getAttribute('title'),/E39 target preview/);
+  assert.equal(await page.locator('#difficulty-affixes').count(),0);
   assert.equal(await page.locator('#difficulty').inputValue(),'');
   assert.ok(await page.locator('#route-health').isHidden());
   await page.locator('#difficulty').selectOption('35');
   assert.equal(await stones.getAttribute('aria-pressed'),'true');
   assert.equal(await beguiler.getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('[data-illusion-badge]').count(),0);
+  const trip=page.locator('#pulls [data-route-action=warpstone]');
+  await page.locator('[data-warpstone="1"][data-end="0"]').press('Enter');
+  const tripId=await trip.getAttribute('data-id');
+  const checkTrip=async enabled=>{
+    assert.equal(await trip.getAttribute('data-id'),tripId);
+    assert.equal(await trip.locator('.pull-name').textContent(),'Warpstone 1A');
+    assert.deepEqual(await trip.locator('.action-status').allTextContents(),enabled?[]:['Disabled']);
+    assert.equal(await page.locator('.warpstone-route-arrow').count(),Number(enabled));
+    await trip.hover();
+    assert.equal(await page.locator('#action-highlight circle').count(),Number(enabled));
+    await page.mouse.move(0,0);
+  };
+  await checkTrip(true);
   await stones.click();
+  await checkTrip(false);
   assert.equal(await page.locator('[data-warpstone]').count(),0);
   assert.equal(await stones.locator('.affix-override').innerText(),'−');
   await beguiler.click();
   assert.equal(await beguiler.locator('.affix-override').innerText(),'+');
   assert.equal(await page.locator('[data-illusion-badge]').count(),4);
   await page.locator('#difficulty').selectOption('39');
+  await checkTrip(false);
   assert.equal(await page.locator('.affix-override:visible').count(),0);
   assert.equal(await beguiler.getAttribute('aria-pressed'),'true');
   await beguiler.click();
@@ -99,11 +117,14 @@ try{
   await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
   assert.equal(await page.locator('#difficulty').inputValue(),'39');
+  await checkTrip(false);
   assert.equal(await beguiler.getAttribute('aria-pressed'),'false');
   assert.equal(await beguiler.locator('.affix-override').innerText(),'−');
   await beguiler.click();
   assert.ok(await beguiler.locator('.affix-override').isHidden());
   assert.equal(await page.locator('[data-illusion-badge]').count(),4);
+  await page.locator('#difficulty').selectOption('35');await checkTrip(true);
+  await page.locator('#difficulty').selectOption('39');await checkTrip(false);
   await page.locator('#difficulty').selectOption('27');
   await page.locator('#dungeon').selectOption('Level.ID.ElfMines');await page.locator('#route-save-discard').click();
   await page.waitForFunction(value=>document.querySelector('#difficulty').value===value,String(choice.value));

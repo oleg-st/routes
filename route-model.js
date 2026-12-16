@@ -4,6 +4,7 @@ import {correctDungeon} from './data/placement-corrections.js';
 import {nonCombatBossIds} from './data/boss-encounters.js';
 import {routeDictionary,retiredRoutePacks,replacementMembers,encodeMembers,decodeMembers} from './data/route-dictionary.js';
 import {assertRouteBuild} from './route-build.js';
+import {routeActions,normalizeRouteActions} from './route-actions.js';
 import {encodeBinaryRoute,decodeBinaryRoute} from './route-binary.js';
 import {denseRouteCandidates,decodeDenseRoute} from './route-dense.js';
 import {modifierStats} from './data/game-modifier-stats.js';
@@ -30,6 +31,11 @@ export function pullColor(index){
   const h=(index*137.508)%360,s=.78,l=.6;
   const channel=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');};
   return '#'+channel(0)+channel(8)+channel(4);
+}
+export function nextPullColor(index,colors){
+  const used=new Set(colors);
+  while(used.has(pullColor(index)))index++;
+  return pullColor(index);
 }
 export function newPull(index=0){return {id:uid(),name:`Pull ${index+1}`,customName:false,color:pullColor(index),enemies:[],note:''};}
 export function hasCustomPullName(pull){return pull.customName===true||!/^Pull \d+$/.test(englishDefaultLabel(pull.name)||'');}
@@ -81,7 +87,17 @@ export function toggleModifier(route,kind){
 export function clearRoute(route){
   route.pulls=[];route.drawings=[];route.excluded=[];route.priorityTargets=[];
   route.shadow=false;route.modifiers=defaultModifiers();
+  delete route.actions;
   delete route.affixOverrides;
+}
+// Share links and change detection both use drawing indexes instead of UI IDs.
+// The original drawing order at the start is implicit in older links.
+function compactActions(route){
+  if(route.actions===undefined)return null;
+  const initial=routeActions({drawings:route.drawings});
+  if(route.actions.length===initial.length&&route.actions.every((a,i)=>a.kind==='shroud'&&a.at===0&&a.id===initial[i].id))return null;
+  const indexes=new Map(route.drawings.map((d,i)=>[d.id,i]));
+  return route.actions.map(a=>a.kind==='shroud'?[a.at,indexes.get(a.id)]:[a.at,a.pair,a.end]);
 }
 export function hasRouteChanges(route,saved){
   const content=r=>JSON.stringify({
@@ -89,6 +105,7 @@ export function hasRouteChanges(route,saved){
     affixOverrides:manualAffixKinds.map(kind=>r.affixOverrides?.[kind]),
     modifiers:['empowered','ghorn','witch'].map(kind=>{const m=r.modifiers?.[kind];return m?.active?{active:true,enemies:m.enemies,packId:m.packId,replacedEnemies:m.replacedEnemies}:{active:false};}),
     pulls:r.pulls.map(p=>({name:p.name,customName:hasCustomPullName(p),color:p.color,enemies:p.enemies,note:p.note||''})),
+    actions:compactActions(r),
     markers:(r.markers||[]).map(({mapId,position,color,icon,label})=>({mapId,position,color,icon,label})),
     drawings:r.drawings.map(d=>({mapId:d.mapId,kind:d.kind,color:d.color,width:d.kind==='line'?(d.width??3):null,icon:d.kind==='note'?(d.icon||'number'):null,text:d.text||'',points:d.points})),excluded:r.excluded,priorityTargets:[...(r.priorityTargets||[])].sort(),
   });
@@ -369,6 +386,7 @@ export function validateRoute(value,dungeons,enemies){
     const id=text(d.id)||uid();if(drawingIds.has(id))throw new Error('Duplicate drawing ID.');drawingIds.add(id);
     return {id,mapId:d.mapId,kind,color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:COLORS[0],...(kind==='line'&&d.width!==undefined?{width:[2,3,5].includes(d.width)?d.width:3}:{}),...(kind==='note'&&d.icon!==undefined?{icon:text(d.icon,50)||'number'}:{}),text:text(d.text,value.version===3?1_000_000:500),points:points.map(p=>[...p])};
   });
+  const actions=normalizeRouteActions({actions:value.actions,pulls,drawings},dungeon);
   const markerIds=new Set();
   if(value.markers!==undefined&&(!Array.isArray(value.markers)||value.markers.length>(value.version===3?10000:500)))throw new Error('Invalid markers.');
   const markers=(value.markers||[]).map(m=>{
@@ -386,6 +404,7 @@ export function validateRoute(value,dungeons,enemies){
     ...(value.difficulty===undefined?{}:{difficulty:value.difficulty}),
     ...(value.difficultyVariant===undefined?{}:{difficultyVariant:value.difficultyVariant}),
     ...(Object.keys(affixOverrides).length?{affixOverrides}:{}),
+    ...(actions.length?{actions}:{}),
     name:englishDefaultLabel(text(value.name))||'Imported route',shadow:value.shadow===true,modifiers,pulls,drawings,...(markers.length?{markers}:{}),excluded:[...new Set((value.excluded||[]).map(canonical))].filter(id=>!bossIds.has(id)),priorityTargets:[...new Set((value.priorityTargets||[]).map(canonical))]});
 }
 
@@ -479,7 +498,9 @@ export function compactRoutePayload(route,dungeon){
   const overrides=normalizeAffixOverrides(dungeon.id,route.affixOverrides);
   const flags=trim(manualAffixKinds.map(kind=>overrides[kind]===undefined?null:Number(overrides[kind])));
   const extended=Boolean(flags.length||route.priorityTargets?.length||route.difficulty!==undefined||route.difficultyVariant!==undefined||route.markers?.length||route.pulls.length>500||route.drawings.length>500||route.pulls.some(p=>p.note?.length>4000)||route.drawings.some(d=>d.icon||d.kind==='line'&&d.points.length>2||d.text?.length>500));
-  if(extended)validateRoute({...route,version:3},[dungeon]); // Reject oversized content; never silently truncate a CRDT view.
+  // Reject oversized content; never silently truncate a CRDT view.
+  const actions=(extended||route.actions!==undefined)
+    ?compactActions(validateRoute({...route,version:3},[dungeon])):null;
   const permanent=routeDictionary(dungeon.id);
   if(!permanent)throw new Error('Unknown route mapping.');
   const ids=values=>encodeMembers(permanent,values);
@@ -514,12 +535,14 @@ export function compactRoutePayload(route,dungeon){
     route.dungeonId.replace(/^Level\.ID\./,''),route.buildId,'m1',route.name,pulls,
     optionalList(drawings),optionalList(ids(route.excluded)),optionalList(trim(modifiers)),route.shadow?1:null,
   ]);
-  if(extended){while(payload.length<9)payload.push(null);payload.push((route.markers||[]).map(m=>[m.mapId,compactPoint(m.position),colorCode(m.color),m.icon,m.label]));}
+  if(extended||actions){while(payload.length<9)payload.push(null);payload.push((route.markers||[]).map(m=>[m.mapId,compactPoint(m.position),colorCode(m.color),m.icon,m.label]));}
   const selection=packDifficulty(route.difficulty,route.difficultyVariant);
   if(flags.length)payload.push([selection??null,flags]);
   else if(selection!==undefined)payload.push(selection);
   // Optional slot 11 keeps target annotations separate from scoring and affixes.
   if(route.priorityTargets?.length){while(payload.length<11)payload.push(null);payload.push(ids(route.priorityTargets));}
+  // Slot 12 stores [gap, drawing index] or [gap, warpstone pair, entrance].
+  if(actions){while(payload.length<12)payload.push(null);payload.push(actions);}
   return payload;
 }
 
@@ -563,7 +586,8 @@ export async function encodeRoute(route,dungeon){
 }
 
 async function expandRoute(payload,dungeons,extended=false,mapped=false,deltas=false,legacy=null){
-  const [id,buildId,fingerprint,name,pulls,drawings,excluded,mods,shadow,markers,difficulty,priorityTargets]=tuple(payload,extended?12:9);
+  const maxSlots=mapped?13:extended?12:9;
+  const [id,buildId,fingerprint,name,pulls,drawings,excluded,mods,shadow,markers,difficulty,priorityTargets,actions]=tuple(payload,maxSlots);
   const dungeon=dungeons.find(d=>d.id===`Level.ID.${id}`);
   if(!dungeon)throw new Error('This dungeon is not available in the current dataset.');
   assertRouteBuild({buildId},dungeon);
@@ -583,6 +607,10 @@ async function expandRoute(payload,dungeons,extended=false,mapped=false,deltas=f
         ...(replaced!=null?{replacedEnemies:ids(replaced)}:registered?{replacedEnemies:registered.members.map(i=>permanent.placements[i])}:{})};
     }
   });
+  const expandedDrawings=tuple(drawings??[],10000).map(row=>{
+    const [mapId,kind,points,color,text,width,icon]=tuple(row,extended?7:6);
+    return {id:uid(),mapId,kind:itemAt(['line','portal','invis','note'],kind),points,color:readColor(color,COLORS[0]),text:text??'',...(width==null?{}:{width}),...(icon==null?{}:{icon})};
+  });
   return {
     version:extended?3:2,dungeonId:dungeon.id,buildId,name,shadow:flag(shadow),modifiers,excluded:ids(excluded),priorityTargets:ids(priorityTargets),
     ...(difficulty===null&&priorityTargets!==undefined?{}:unpackRouteDifficulty(difficulty)),
@@ -592,10 +620,13 @@ async function expandRoute(payload,dungeons,extended=false,mapped=false,deltas=f
       return {enemies:ids(enemies),name:name??`Pull ${i+1}`,color:readColor(color,pullColor(i)),note:note??'',customName:flag(customName)};
     }),
     ...(extended?{markers:list(markers).map(row=>{const [mapId,position,color,icon,label]=tuple(row,5);return {mapId,position,color:readColor(color,COLORS[0]),icon,label};})}:{}),
-    drawings:list(drawings).map(row=>{
-      const [mapId,kind,points,color,text,width,icon]=tuple(row,extended?7:6);
-      return {mapId,kind:itemAt(['line','portal','invis','note'],kind),points,color:readColor(color,COLORS[0]),text:text??'',...(width==null?{}:{width}),...(icon==null?{}:{icon})};
-    }),
+    drawings:expandedDrawings,
+    ...(actions===undefined?{}:{actions:tuple(actions,10000).map(row=>{
+      const [at,ref,end]=tuple(row,3);
+      if(row.length===2)return {kind:'shroud',id:itemAt(expandedDrawings,ref).id,at};
+      if(row.length===3)return {kind:'warpstone',id:uid(),pair:ref,end,at};
+      throw invalid();
+    })}),
   };
 }
 

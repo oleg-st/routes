@@ -1,7 +1,7 @@
 import {pullColor, defaultModifiers, unpackDifficulty, withoutRetiredPacks} from '../route-model.js';
 import {modifierAvailable} from '../game-scoring.js';
 import {applyDifficulty,checkDifficulty,manualAffixKinds,normalizeAffixOverrides,setManualAffix} from '../difficulty.js';
-import {visibleIds, rows, pointIds, members, canonical, readAffixOverrides} from './route-schema.js';
+import {visibleIds, rows, pointIds, members, canonical, readAffixOverrides, orderedEntries} from './route-schema.js';
 
 export function selectRoute(doc, identity) {
   const meta = doc.getMap('meta'), colors = doc.getMap('colors');
@@ -23,6 +23,13 @@ export function selectRoute(doc, identity) {
   });
   // Concurrent point deletions may leave a path without enough geometry. Keep its history, hide the invalid shape.
   const visibleDrawings = drawings.filter(d => d.kind === 'line' ? d.points.length >= 2 : d.points.length === (d.kind === 'note' ? 1 : 2));
+  const shrouds = visibleDrawings.filter(d => d.kind === 'invis').map(d => d.id);
+  const actions = [];
+  let at = 0;
+  for (const {raw, ...entry} of orderedEntries(doc, byId.keys(), shrouds)) {
+    if (entry.kind === 'pull') at++;
+    else actions.push({...entry, at});
+  }
   const markers = visibleIds(doc, 'markers').map(id => {
     const row = rows(doc, 'markers').get(id);
     return {id, mapId: row.get('mapId'), position: row.get('position'), color: row.get('color'),
@@ -44,7 +51,7 @@ export function selectRoute(doc, identity) {
   const availableMob = key => !key.startsWith('modifier:') || Boolean(modifiers[key.split(':')[1]]?.packId);
   for (const pull of pulls) pull.enemies = pull.enemies.filter(availableMob);
   const route={version: 2, id: identity.routeId, buildId: identity.buildId, dungeonId: identity.dungeonId,
-    ...unpackDifficulty(meta.get('difficulty')),
+    ...unpackDifficulty(meta.get('difficulty')), ...(actions.length ? {actions} : {}),
     name: meta.get('name'), shadow: meta.get('shadow') === true && modifierAvailable(identity.dungeonId,'shadow'), modifiers, pulls, drawings: visibleDrawings, markers,
     excluded: members(doc.getMap('excluded')).filter(availableMob),
     priorityTargets: members(doc.getMap('priorityTargets')).filter(availableMob)};

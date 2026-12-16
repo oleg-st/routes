@@ -113,7 +113,7 @@ test('Turnaround evidence matches a whole three-enemy pack without inventing mem
   const log={complete:true,reportCode:'example',fight:{id:1,startTime:0,endTime:40000,dungeonPulls:[{id:1,startTime:0,endTime:40000}]},
     actors:[{id:3,type:'Player'},{id:57,type:'NPC',gameID:100}],events:[...playerEvents,...[0,1,2].map(i=>({
       type:'cast',timestamp:29988+i*100,fight:1,sourceID:57,sourceInstance:i+1,sourceResources:resources({x:-1165,y:5191}),
-    }))]};
+    })),...[1,2,3].map(targetInstance=>({type:'death',timestamp:35000+targetInstance,fight:1,targetID:57,targetInstance}))]};
   const result=await matchLiveLog(log,{dungeon,catalog:new Map([['soul',{id:'soul',gameId:100,name:'Lost Soul'}]]),presets:{},dungeonData:'custom'});
   assert.equal(result.variants.length,1);assert.equal(result.matching.aggroRadius,1500);
   assert.deepEqual(result.inferredPlacements,[]);assert.equal(result.partial,undefined);
@@ -163,6 +163,7 @@ test('A unique gap-based route completes automatically while retaining hypothesi
   const events=[
     {type:'heal',timestamp:0,fight:1,targetID:1,targetResources:{x:0,y:-2000,hitPoints:100}},
     {type:'damage',timestamp:6000,fight:1,sourceID:2,sourceResources:{x:500,y:0,hitPoints:100}},
+    {type:'death',timestamp:9000,fight:1,targetID:2,targetInstance:1},
     {type:'heal',timestamp:10000,fight:1,targetID:1,targetResources:{x:0,y:2000,hitPoints:100}},
   ];
   const log={complete:true,reportCode:'example',actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:123}],events,

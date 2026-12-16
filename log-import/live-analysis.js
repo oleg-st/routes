@@ -1,18 +1,31 @@
+import {isWarpstoneUse} from './route-actions.js';
+
 // Build only the identities, positions and HP evidence consumed by matching.
 export function analyzeRouteEvents({fight,actors,events},dungeon,catalog,{key=(e,side)=>`${e[side+'ID']}:${e[side+'Instance']??1}`}={}){
   const actorByID=new Map(actors.map(a=>[a.id,a])),instances=new Map();
   const byGameID=Map.groupBy(dungeon.enemies,p=>catalog.get(p.id)?.gameId);
   for(const e of events){
+    if(fight&&e.fight!==fight.id)continue;
     for(const side of ['source','target','attacker']){
       const actor=actorByID.get(e[side+'ID']);if(!actor)continue;
       const instance=e[side+'Instance']??1,identity=key(e,side);
       if(identity==null)continue;
       let row=instances.get(identity);
-      if(!row){row={key:identity,actorID:actor.id,instance,gameID:actor.gameID,type:actor.type,name:catalog.get(byGameID.get(actor.gameID)?.[0]?.id)?.name??actor.type,
-        firstTime:Infinity,positions:[],deaths:[]};instances.set(identity,row);}
+      if(!row){
+        const enemy=catalog.get(byGameID.get(actor.gameID)?.[0]?.id);
+        row={key:identity,actorID:actor.id,instance,gameID:actor.gameID,type:actor.type,name:enemy?.name??actor.type,
+          nonScoringBoss:(actor.subType==='Boss'||!!enemy?.isBoss)&&!(enemy?.dungeonScore>0),
+          firstTime:Infinity,positions:[],deaths:[]};
+        instances.set(identity,row);
+      }
       if(!e.positionOnly)row.firstTime=Math.min(row.firstTime,e.timestamp);
-      if(side==='target'&&e.type==='death'&&!e.fake)row.deaths.push({timestamp:e.timestamp});
+      const death=side==='target'&&e.type==='death'&&!e.fake;
+      if(death)row.deaths.push({timestamp:e.timestamp});
+      if(side==='target'&&isWarpstoneUse(e))(row.warpstones??=[]).push(e.timestamp);
       const r=e[side+'Resources'];
+      // Check the whole run, including later attempts and events without coordinates.
+      const overkill=side==='target'&&e.type==='damage'&&e.overkill>0;
+      if(!e.fake&&actor.type==='NPC'&&(death||overkill||r?.hitPoints===0&&r.maxHitPoints>0))row.killed=true;
       if(!Number.isFinite(r?.x)||!Number.isFinite(r?.y))continue;
       const p={t:e.timestamp,x:r.x,y:r.y,hp:r.hitPoints,maxHP:r.maxHitPoints,eventType:e.type,side};
       if(e.fake||e.positionOnly)p.passive=true;
@@ -54,6 +67,7 @@ export function interpolatePlayerPositions(trajectories,times,{visibility,mapCha
       while(i+1<row.positions.length&&row.positions[i+1].t<t)i++;
       const a=row.positions[i],b=row.positions[i+1];
       if(!a||!b||a.t>=t||b.t<=t||b.t-a.t>maxGapMs||a.hp<=0||b.hp<=0)continue;
+      if(row.warpstones?.some(time=>time>a.t&&time<=b.t))continue;
       if(row.deaths.some(d=>d.timestamp>=a.t&&d.timestamp<=b.t)||mapChanges.some(m=>m.timestamp>=a.t&&m.timestamp<=b.t))continue;
       if(Math.hypot(b.x-a.x,b.y-a.y)/(b.t-a.t)*1000>maxSpeed)continue;
       if(visibility&&[a.t,t,b.t].some(time=>visibility.stateAt(row.actorID,time)!=='visible'))continue;

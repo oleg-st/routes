@@ -228,7 +228,7 @@ export function decodeBinaryRoute(bytes){
     pulls.push([members,...metadata]);
   }
   const tail=read();
-  if(!Array.isArray(tail)||tail.length>7)throw invalid();
+  if(!Array.isArray(tail)||tail.length>8)throw invalid();
   reader.end();
   const payload=[id,build,'m1',name,pulls,...tail];
   if(new TextEncoder().encode(JSON.stringify(payload)).length>LIMIT)throw new Error('Route is too large (maximum 3 MB).');

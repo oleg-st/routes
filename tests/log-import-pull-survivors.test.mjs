@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {abandonedPullSurvivors} from '../log-import/pull-survivors.js';
+import {unconfirmedPullEnemies} from '../log-import/pull-survivors.js';
 import {analyzeRouteEvents} from '../log-import/live-analysis.js';
 import {matchLiveLog} from '../log-import/live-matcher.js';
 import {newRoute,newPull,scoreRoute,encodeRoute,decodeRoute} from '../route-model.js';
@@ -16,7 +16,7 @@ function example(){
     ]};
   return log;
 }
-const detect=log=>abandonedPullSurvivors(log,analyzeRouteEvents(log,{enemies:[]},new Map()).npcRows);
+const detect=log=>unconfirmedPullEnemies(log,analyzeRouteEvents(log,{enemies:[]},new Map()).npcRows);
 
 test('A fresh survivor at a failed pull boundary is omitted without requiring a campfire skip',()=>{
   const log=example();
@@ -25,26 +25,65 @@ test('A fresh survivor at a failed pull boundary is omitted without requiring a 
   assert.deepEqual(detect(log),[]);
 });
 
-test('Missing deaths, stale HP, individual deaths mid-pull and bosses are insufficient',()=>{
+test('Ordinary enemies need a confirmed kill even without a player death or fresh HP',()=>{
   for(const mutate of [
     log=>log.events.pop(),
     log=>{log.events[1].timestamp=500;},
     log=>{log.fight.dungeonPulls[0].endTime=5000;},
-    log=>{log.actors[1].subType='Boss';},
     log=>{log.fight.dungeonPulls[0].encounterID=42;},
     log=>{log.events[1].sourceResources.hitPoints=4294967295;log.events[0].timestamp=-100;},
     log=>{log.events[2].fake=true;},
-  ]){const log=example();mutate(log);assert.deepEqual(detect(log),[]);}
+    log=>log.events.push({fight:1,type:'cast',timestamp:6000,sourceID:2}),
+    log=>log.events.push({fight:1,type:'death',timestamp:6000,targetID:2,fake:true}),
+    log=>log.events.push({fight:1,type:'damage',timestamp:6000,targetID:2,overkill:1,fake:true}),
+    log=>log.events.push({fight:1,type:'damage',timestamp:6000,targetID:2,targetResources:{hitPoints:0,maxHitPoints:0}}),
+  ]){const log=example();mutate(log);assert.deepEqual(detect(log).map(r=>r.key),['2:1']);}
+  const boss=example();boss.actors[1].subType='Boss';assert.deepEqual(detect(boss),[]);
 });
 
-test('Later combat, kills, zero HP, overkill and Chicken retain the original observation',()=>{
+test('Keep encounter actors with zero points, but require a kill for scoring mini-bosses',()=>{
+  const log=example(),dungeon={enemies:[{id:'boss',worldPosition:{x:10,y:10}}]};
+  for(const dungeonScore of [0,15]){
+    const catalog=new Map([['boss',{isBoss:true,gameId:99,dungeonScore}]]);
+    const {npcRows}=analyzeRouteEvents(log,dungeon,catalog);
+    assert.equal(unconfirmedPullEnemies(log,npcRows).length,dungeonScore>0?1:0);
+  }
+});
+
+test('A later kill, valid zero HP or overkill retains the original observation',()=>{
   for(const event of [
-    {type:'cast',timestamp:6000,sourceID:2},
     {type:'death',timestamp:6000,targetID:2},
     {type:'damage',timestamp:1999,targetID:2,targetResources:{hitPoints:0,maxHitPoints:100}},
     {type:'damage',timestamp:1999,targetID:2,overkill:10},
-    {type:'cast',timestamp:1999,sourceID:1,targetID:2,abilityGameID:1478},
   ]){const log=example();log.events.push({fight:1,...event});assert.deepEqual(detect(log),[]);}
+});
+
+test('Partial packs select only confirmed kills, including later kills, in full and recovery imports',async()=>{
+  const {fight,actors}=example();
+  fight.dungeonPulls.push({id:2,startTime:4000,endTime:8000,encounterID:0});
+  const members=[1,2,3],catalog=new Map([['mob',{id:'mob',gameId:99,name:'Mob',dungeonScore:5}]]);
+  const dungeon={id:'test',name:'Test',requiredScore:10,mapImages:[],enemies:members.map(i=>({
+    id:'mob',placementId:'mob-'+i,packId:'pack',worldPosition:{x:i*100,y:10},
+  }))};
+  const hits=members.map(i=>({type:'damage',fight:1,timestamp:100+i,sourceID:1,targetID:2,targetInstance:i,
+    targetResources:{x:10,y:i*100,hitPoints:80,maxHitPoints:100}}));
+  const kill=(instance,timestamp)=>({type:'death',fight:1,timestamp,targetID:2,targetInstance:instance});
+  for(const allowPartial of [false,true]){
+    const match=events=>matchLiveLog({complete:true,fight,actors,events},{dungeon,catalog,presets:{},allowPartial});
+    const empty=await match(hits);
+    assert.deepEqual(empty.variants[0].pulls,[]);
+    const result=await match([...hits,kill(2,1800),kill(3,6500),{...kill(1,7000),fake:true}]);
+    assert.deepEqual(result.pullSurvivors.map(s=>s.key),['2:1']);
+    if(allowPartial)assert.equal(result.partial.matched,2);
+    const route=newRoute(dungeon,'test');
+    route.pulls=result.variants[0].pulls.map(p=>({enemies:p.groups.flatMap(id=>result.groups[id].enemies)}));
+    assert.deepEqual(route.pulls,[{enemies:['mob-2','mob-3']}]);
+    assert.equal(scoreRoute(route,dungeon,catalog).score,10);
+    const chicken=await match([...hits,kill(2,1800),{type:'cast',fight:1,timestamp:1900,sourceID:1,targetID:2,targetInstance:1,abilityGameID:1478}]);
+    const group=chicken.groups[chicken.variants[0].pulls[0].groups[0]];
+    assert.deepEqual(group.enemies,['mob-1','mob-2']);
+    assert.deepEqual(group.excluded,['mob-1']);
+  }
 });
 
 test('A late position-only cleanup without HP does not invent another engagement',()=>{

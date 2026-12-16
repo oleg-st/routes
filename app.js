@@ -1,6 +1,7 @@
 import {uid,enemyHealth,newRoute,hasRouteChanges,newPull,pullColor,scorePull,scoreRoute,placementScore,dungeonPackEfficiencies,packEfficiencyColor,englishDefaultLabel,effectivePositions,bloodTimeline,shadowTimeline,shadowTarget,orbCount,applyModifierPresets,encodeRoute,decodeRoute,isRouteHash,routeShareHash} from './route-model.js';
 import {bloodRules,placementBloodDrop,positionsBlood} from './blood.js';
-import {pullOutline,separateMarkerCenters} from './map-geometry.js';
+import {actionGap,routeActions,routeEntries} from './route-actions.js';
+import {pullOutline,pullLabelPosition,separateMarkerCenters,warpstoneArrowTip,shroudDestination} from './map-geometry.js';
 import {planPullSplit} from './pull-split.js';
 import {markerSymbols,markerColors,markerIcon,numberedAnnotations,markerSymbol,legacyMarkerGlyph} from './marker-symbols.js';
 import {onMap,mapCoordinates,drawingOnMap,drawingPointFromMap,mapStart,mapCampfires,mapBloodTowers,mapPatrols} from './map-views.js';
@@ -14,9 +15,9 @@ import {gameServiceRules} from './data/game-service-rules.js';
 import {modifierAvailable} from './game-scoring.js';
 import {
   difficultyOptions,difficultyChoice,applyDifficulty,formatHealth,defaultDifficultyModifiers,
-  activeDifficultyModifiers,manualAffixKinds,affixDifficulties,illusionTier,isIllusionTarget,populationPositions
+  activeDifficultyModifiers,manualAffixKinds,manualAffixAvailable,setManualAffix,affixDifficulties,illusionTier,isIllusionTarget,populationPositions
 } from './difficulty.js';
-import {placementHealth,positionsHealth,routeHealth,shadowHealth} from './route-model.js';
+import {placementHealth,positionsHealth,routeHealth,shadowHealth,nextPullColor} from './route-model.js';
 import {markerAnchor} from './data/marker-anchors.js';
 import {fullMapBuildId} from './data/full-maps.js';
 import {combinedBuildId} from './data/combined-layouts.js';
@@ -31,6 +32,7 @@ import {openRouteStorage} from './collaboration/route-storage.js';
 import {serializeStorageBackup} from './collaboration/storage-backup.js';
 import {createLogImportUI} from './log-import/import-ui.js';
 import {loggedDifficultyChoice} from './log-import/fight-label.js';
+import {logRouteActions} from './log-import/route-actions.js';
 import {movementTrailLines} from './log-import/movement-trail.js';
 import {captureLogCallback,createLiveImport} from './log-import/live-import.js';
 let logCallback;
@@ -42,6 +44,7 @@ const pct=n=>n==null?'—':n.toFixed(2)+'%';
 const hp=(value,heart=true)=>`<span class="health-value" title="${value==null?'Health unavailable':fmt(Math.round(value))+' HP'}">${heart?'<span class="health-heart" aria-hidden="true">♥</span> ':''}${formatHealth(value)}</span>`;
 const showHealth=()=>route.difficulty!==undefined;
 const showMapHealth=()=>showHealth()&&$('#show-hp').checked;
+const routeArrows=$('#show-route-arrows');
 const NS='http://www.w3.org/2000/svg';
 const relicColors={portal:'#70d9ff',invis:'#bb86fc'};
 const empoweredIcon='images/modifiers/empowered-minions.avif';
@@ -88,13 +91,58 @@ function storageStatus({state,error}){
   label.dataset.state=state;label.title=error?.message||'Route Together · browser storage';
 }
 async function persist(){try{await (roomSession?.binding??logPreview?.binding??routeBinding)?.flush();}catch(error){toast('Unable to save: '+error.message);throw error;}}
-function refreshRoute(){route=routeDocument.snapshot();repairSelection();render();}
-function change(commands){if(!canEdit())return false;if(Array.isArray(commands)&&!commands.length)return true;try{Array.isArray(commands)?routeDocument.executeBatch(commands):routeDocument.execute(commands);refreshRoute();return true;}catch(error){toast(error.message);return false;}}
+let lastWarpstone=null;
+function refreshRoute(options){lastWarpstone=null;route=routeDocument.snapshot();repairSelection();render(options);}
+// These local edits can change the pull tint, but not mob positions, portraits
+// or status badges. Imports, undo and modifier changes get a full render.
+const pullEdits=new Set(['assign-mobs','add-pull','move-pull','update-pull','delete-pull','move-entry',
+  'add-warpstone','delete-warpstone','add-drawing','delete-drawing','move-point']);
+function change(commands,{selectPull}={}){
+  if(!canEdit())return false;
+  if(Array.isArray(commands)&&!commands.length)return true;
+  try{
+    if(Array.isArray(commands))routeDocument.executeBatch(commands);
+    else routeDocument.execute(commands);
+    if(selectPull)activePull=selectPull;
+    refreshRoute({pullsOnly:[].concat(commands).every(c=>pullEdits.has(c.type))});
+    return true;
+  }catch(error){toast(error.message);return false;}
+}
 function undo(){if(canEdit()&&routeDocument.canUndo()){routeDocument.undo();refreshRoute();}}
 function redo(){if(canEdit()&&routeDocument.canRedo()){routeDocument.redo();refreshRoute();}}
 function run(action){return (...args)=>Promise.resolve().then(()=>action(...args)).catch(error=>toast(error.message));}
 function repairSelection(){if(!route.pulls.some(p=>p.id===activePull))activePull=route.pulls[0]?.id??null;}
 function active(){return route.pulls.find(p=>p.id===activePull)||route.pulls[0];}
+const stoneLabel=(pair,end)=>pair+(Number(end)===0?'A':'B');
+function warpstoneAt(marker){
+  return {pair:Number(marker.dataset.warpstone),end:Number(marker.dataset.end)};
+}
+function showWarpstoneTip(marker,event){
+  const {pair,end}=warpstoneAt(marker),tip=$('#tooltip');
+  if(hoveredPack)hideHover();
+  tip.dataset.placement='';
+  tip.innerHTML=`<strong class="warpstone-tip">Warpstone ${stoneLabel(pair,end)}</strong>`;
+  positionPopover(tip,event);
+}
+function addRouteAction(command){
+  // The gap index is also the index of the pull immediately after the action.
+  const next=route.pulls[command.at],selectPull=next?.id??uid();
+  const commands=next?command:[command,{type:'add-pull',id:selectPull}];
+  if(!change(commands,{selectPull}))return;
+  if(command.type==='add-warpstone'&&next?.enemies.length)lastWarpstone=command;
+  $('#pulls .pull-card.selected')?.scrollIntoView({block:'nearest'});
+}
+function toggleWarpstone(marker){
+  if(!canEdit()||tool!=='select')return;
+  const {pair,end}=warpstoneAt(marker);
+  // Advancing to a populated pull changes its default gap. A repeat click
+  // still toggles the entrance just inserted until the next edit or selection.
+  const repeat=lastWarpstone?.pair===pair&&lastWarpstone.end===end&&route.pulls[lastWarpstone.at]?.id===activePull;
+  const at=repeat?lastWarpstone.at:actionGap(route,activePull);
+  const existing=routeActions(route).findLast(a=>a.kind==='warpstone'&&a.pair===pair&&a.end===end&&a.at===at);
+  if(existing){change({type:'delete-warpstone',id:existing.id});return;}
+  addRouteAction({type:'add-warpstone',id:uid(),pair,end,at});
+}
 function assigned(){return new Map(route.pulls.flatMap((p,i)=>p.enemies.map(id=>[id,{pull:p,index:i}])));}
 function currentPositions(){return effectivePositions(route,dungeon).filter(e=>onMap(e,mapLayer));}
 function refreshPositions(){
@@ -139,10 +187,7 @@ function renderDifficulty(choices,selected,active){
     const preview=illusionTier(dungeon.id);
     labels.push(preview?preview.label+' target preview':'Select a difficulty to predict the four targets');
   }
-  const summary=$('#difficulty-affixes');
-  summary.hidden=!labels.length;
-  summary.textContent=labels.join(' · ');
-  picker.title=summary.textContent;
+  picker.title=labels.join(' · ');
 }
 function affixLevels(kind){
   const labels=[];
@@ -335,6 +380,7 @@ async function loadDungeon(id,request){
   }finally{routeBusy=false;if(dungeon){$('#dungeon').value=dungeon.id;if(routeDocument)updateSaveButton();}}
 }
 function displayRouteDocument(next,binding,{preserveMap=false}={}){
+    lastWarpstone=null;
     const camera=preserveMap&&dungeon?.id===next.identity.dungeonId&&mapLayer?{id:mapLayer.id,path:mapLayer.path,view:{...view}}:null;
     routeDocument=next;routeBinding=binding;route=next.snapshot();dungeon=data.dungeons.find(d=>d.id===next.identity.dungeonId);
     if(!logPreview&&!roomSession){store.drafts[dungeon.id]=route.id;store.lastDungeon=dungeon.id;}
@@ -517,7 +563,99 @@ function mapMarkerRadius(unit){
   const mobileScale=matchMedia('(max-width:760px)').matches?1/3:1;
   return enemyMarkerRadius(Number($('#marker-size').value),baseUnit/unit,$('#show-mob-icons').checked)*unit*mobileScale;
 }
-function render(){
+function colorAtPull(index){
+  return route.pulls[index]?.color??nextPullColor(route.pulls.length,route.pulls.map(p=>p.color));
+}
+function actionCard({kind,id,pair,end,at},activeAffixes){
+  const beforeSelected=activePull&&route.pulls[at]?.id===activePull;
+  const stone=kind==='warpstone',label=stone?'Warpstone '+stoneLabel(pair,end):'Shroud';
+  const inactive=stone&&!activeAffixes.includes('warpstones');
+  const tint=stone?dungeon.warpstones[pair-1][end].color:'shroud';
+  const icon=stone?`<svg class="action-icon" viewBox="-12 -16 24 32" aria-hidden="true">
+    <ellipse rx="9" ry="14" fill="#121121" stroke="currentColor" stroke-width="2.6"/>
+    <text text-anchor="middle" y="5" font-size="15" font-weight="700" fill="#fff">${pair}</text>
+  </svg>`:`<img class="action-icon" src="${relicIcons.invis}" alt="" draggable="false">`;
+  return `<article class="route-action${beforeSelected?' before-selected':''}${inactive?' is-inactive':''}" data-route-action="${kind}" data-id="${esc(id)}" data-color="${tint}" style="--pull-color:${colorAtPull(at)}" draggable="${canEdit()}" tabindex="0" role="${inactive?'group':'button'}" aria-label="${inactive?label+', Greater Warpstones disabled':'Show '+label+' on map'}">
+    ${icon}<span class="pull-name">${stone?'Warpstone <span class="stone-label">'+stoneLabel(pair,end)+'</span>':label}</span>
+    ${inactive?'<span class="action-status" title="Enable Greater Warpstones to show this entrance on the map">Disabled</span>':''}
+    <button class="pull-delete" data-action="delete" aria-label="Delete ${label}" title="Delete · can be undone">×</button>
+  </article>`;
+}
+function cardAction(card){
+  if(!card||card.classList.contains('is-inactive'))return;
+  return routeActions(route).find(action=>action.id===card.dataset.id);
+}
+// Offset only the display geometry. The 15px icon radius can overlap the outer
+// rim of a Warpstone while leaving the number and hit center clear.
+function shroudHandles(points,stones,unit){
+  return points.map(([x,y],index)=>{
+    const [otherX,otherY]=points[1-index];
+    for(const {point:[sx,sy],size} of stones){
+      const gapX=15*unit+5*size-Math.abs(x-sx),gapY=15*unit+9*size-Math.abs(y-sy);
+      if(gapX<=0||gapY<=0)continue;
+      if(gapX<=gapY)x+=gapX*Math.sign(x-sx||otherX-sx||1);
+      else y+=gapY*Math.sign(y-sy||otherY-sy||1);
+    }
+    return [x,y];
+  });
+}
+function actionPoints(action,layer){
+  if(action.kind==='shroud'){
+    const drawing=route.drawings.find(d=>d.id===action.id);
+    const points=drawing&&drawingOnMap(drawing,layer,dungeon)?.points;
+    return layer===mapLayer&&points?shroudHandles(points,mapWarpstones(scale()),scale()):points;
+  }
+  const stone=dungeon.warpstones[action.pair-1][action.end];
+  if(!onMap(stone,layer))return;
+  // Overlapping entrances may be offset from their world coordinates.
+  const marker=layer===mapLayer&&stoneMarker(action);
+  const point=marker?.transform?.baseVal[0]?.matrix;
+  return [point?[point.e,point.f]:mapCoordinates(stone,layer)];
+}
+function stoneMarker({pair,end}){
+  return $(`#warpstone-markers [data-warpstone="${pair}"][data-end="${end}"]`);
+}
+function drawingGroup(id){
+  return $$('#drawings [data-drawing]').find(el=>el.dataset.drawing===id);
+}
+function highlightAction(card){
+  const overlay=$('#action-highlight');
+  if(overlay.childElementCount){
+    overlay.replaceChildren();
+    $('#map .route-highlighted')?.classList.remove('route-highlighted');
+    $('#warpstone-markers .arrow-active')?.classList.remove('arrow-active');
+  }
+  const action=cardAction(card);
+  if(!action)return;
+  const points=actionPoints(action,mapLayer);
+  if(!points)return;
+  const target=action.kind==='shroud'?drawingGroup(action.id):stoneMarker(action);
+  if(!target)return;
+  const unit=scale();
+  target.classList.add('route-highlighted');
+  if(action.kind==='warpstone'){
+    const arrow=$$('#warpstone-markers .warpstone-route-arrow').find(el=>el.dataset.actionId===action.id);
+    arrow?.classList.add('arrow-active');
+  }
+  // Fresh SVG nodes restart the pulse even when the same card stays hovered.
+  for(const [cx,cy] of points)overlay.append(svg('circle',{cx,cy,r:19*unit,class:'action-focus-ring'}));
+}
+function focusAction(card){
+  const action=cardAction(card);if(!action)return;
+  let points=actionPoints(action,mapLayer);
+  if(!points){
+    const floor=mapViews(dungeon).findIndex(layer=>actionPoints(action,layer));
+    if(floor<0)return;
+    chooseFloor(floor);points=actionPoints(action,mapLayer);
+  }
+  const margin=28*scale();
+  if(!points.every(([x,y])=>x>=view.x+margin&&x<=view.x+view.w-margin&&y>=view.y+margin&&y<=view.y+view.h-margin)){
+    const [a,b=a]=points,w=Math.max(view.w,Math.abs(a[0]-b[0])*1.2),h=Math.max(view.h,Math.abs(a[1]-b[1])*1.2);
+    view={x:(a[0]+b[0]-w)/2,y:(a[1]+b[1]-h)/2,w,h};renderMap();
+  }
+  highlightAction(card);
+}
+function render(options){
   hideChickenTooltip();
   hidePullTooltip();
   refreshPositions();
@@ -549,14 +687,17 @@ function render(){
   for(const el of $$('#route-name,#add-pull,#clear-route,[data-tool]'))el.disabled=!canEdit()&&el.dataset.tool!=='select';
   const chickens=chickenPositions().length;
   $('#route-relics').innerHTML=relicSummary(chickens);
-  $('#pulls').innerHTML=route.pulls.map((p,i)=>{
+  const entries=routeEntries(route);
+  $('#pulls').innerHTML=entries.map((entry,row)=>{
+    if(entry.kind!=='pull')return actionCard(entry,activeAffixes);
+    const i=entry.index,p=route.pulls[i];
     const score=scorePull(p,dungeon,enemies,route);
     const members=p.enemies.map(id=>positions.get(id)).filter(Boolean);
     const pending=logPreview?.pendingPullID===p.id;
-    return `<article class="pull-card ${p.id===activePull?'selected':''}" style="--pull-color:${p.color}" data-pull="${p.id}" draggable="true" tabindex="0" role="button" aria-label="Select ${esc(p.name)}" aria-describedby="pull-tooltip"><div class="pull-top"><span class="pull-number">${String(i+1).padStart(2,'0')}${route.shadow&&timeline[i].spawns?`<img class="pull-shadow-icon" src="images/modifiers/shadow-lord.avif" alt="Shadow Lord" title="Shadow Lord ×${timeline[i].spawns}" draggable="false">`:""}</span><span class="pull-name">${esc(p.name)}</span><span class="pull-percent">${pct(score.percent)}</span></div><div class="pull-summary"><div class="pull-mob-count">${members.length} ${members.length===1?'mob':'mobs'}${showHealth()?' · '+hp(health.pulls[i].mobs):''}</div><button class="pull-delete" data-action="delete" aria-label="Delete pull" title="Delete · can be undone">×</button></div>${pending?'<div class="pull-import-status" title="Choose a pack above to finish this pull.">Pending import</div>':''}${route.shadow?`<div class="pull-detail">${timeline[i].orbs} orbs · ${timeline[i].total} total orbs${timeline[i].spawns?' · Emissary'+(timeline[i].spawns>1?' ×'+timeline[i].spawns:'')+(showHealth()?' '+hp(health.pulls[i].shadow):''):''}</div>`:''}${hasBlood?`<div class="pull-detail pull-blood" title="Blood from this pull / cumulative blood from selected kills. Three towers need 20 blood each.">${bloodValue(blood[i].blood)} · ${blood[i].total} total</div>`:''}${p.id===activePull?`<div class="pull-actions"><button data-action="rename" title="Name and color" aria-label="Edit pull">✎</button><button data-action="focus" aria-label="Show pull on map">⌖</button><button data-action="up" ${i===0?'disabled':''} aria-label="Move pull up">↑</button><button data-action="down" ${i===route.pulls.length-1?'disabled':''} aria-label="Move pull down">↓</button></div>`:''}</article>`;
+    return `<article class="pull-card ${p.id===activePull?'selected':''}" style="--pull-color:${p.color}" data-pull="${esc(p.id)}" draggable="${canEdit()}" tabindex="0" role="button" aria-label="Select ${esc(p.name)}" aria-describedby="pull-tooltip"><div class="pull-top"><span class="pull-number">${String(i+1).padStart(2,'0')}${route.shadow&&timeline[i].spawns?`<img class="pull-shadow-icon" src="images/modifiers/shadow-lord.avif" alt="Shadow Lord" title="Shadow Lord ×${timeline[i].spawns}" draggable="false">`:""}</span><span class="pull-name">${esc(p.name)}</span><span class="pull-percent">${pct(score.percent)}</span></div><div class="pull-summary"><div class="pull-mob-count">${members.length} ${members.length===1?'mob':'mobs'}${showHealth()?' · '+hp(health.pulls[i].mobs):''}</div><button class="pull-delete" data-action="delete" aria-label="Delete pull" title="Delete · can be undone">×</button></div>${pending?'<div class="pull-import-status" title="Choose a pack above to finish this pull.">Pending import</div>':''}${route.shadow?`<div class="pull-detail">${timeline[i].orbs} orbs · ${timeline[i].total} total orbs${timeline[i].spawns?' · Emissary'+(timeline[i].spawns>1?' ×'+timeline[i].spawns:'')+(showHealth()?' '+hp(health.pulls[i].shadow):''):''}</div>`:''}${hasBlood?`<div class="pull-detail pull-blood" title="Blood from this pull / cumulative blood from selected kills. Three towers need 20 blood each.">${bloodValue(blood[i].blood)} · ${blood[i].total} total</div>`:''}${p.id===activePull?`<div class="pull-actions"><button data-action="rename" title="Name and color" aria-label="Edit pull">✎</button><button data-action="focus" aria-label="Show pull on map">⌖</button><button data-action="up" ${row===0?'disabled':''} aria-label="Move pull up">↑</button><button data-action="down" ${row===entries.length-1?'disabled':''} aria-label="Move pull down">↓</button></div>`:''}</article>`;
   }).join('');
   if(!canEdit())for(const button of $$('#pulls [data-action]:not([data-action=focus])'))button.disabled=true;
-  updateRoomControls();updateSaveButton();renderMap();if(inspected)renderInspector(inspected);
+  updateRoomControls();updateSaveButton();renderMap(options);if(inspected)renderInspector(inspected);
 }
 function matchesSearch(pos){const q=$('#search').value.trim().toLowerCase();if(!q)return true;return placementName(pos,enemies.get(pos.id)).toLowerCase().includes(q)||`g${packNumbers.get(pos.packId)}`===q;}
 function visiblePositions(){const owners=assigned();return currentPositions().filter(p=>logHighlights.has(p.placementId)||!$('#hide-unselected').checked||owners.has(p.placementId));}
@@ -666,7 +807,7 @@ function showEnemyMenu(id,event){
 }
 function showDrawingMenu(id,event,vertex){
   const drawing=annotation(id);if(!drawing||!canEdit())return;const endpoint=vertex??Number(event.target?.closest('[data-endpoint]')?.dataset.endpoint);
-  hideHover();const menu=$('#enemy-menu'),name=['note','marker'].includes(drawing.kind)?(markerIcon(drawing)==='number'?'note':'marker'):{line:'arrow',portal:'portal',invis:'invis'}[drawing.kind];
+  hideHover();const menu=$('#enemy-menu'),name=['note','marker'].includes(drawing.kind)?(markerIcon(drawing)==='number'?'note':'marker'):{line:'arrow',portal:'portal',invis:'Shroud'}[drawing.kind];
   menu.setAttribute('aria-label','Drawing actions');
   menu.innerHTML=`${['note','marker'].includes(drawing.kind)?'<button role="menuitem" data-drawing-action="edit">Edit '+name+'</button>':''}${drawing.kind==='line'?'<button role="menuitem" data-drawing-action="insert">Add vertex after this point</button>':''}${drawing.kind==='line'&&drawing.points.length>2&&Number.isInteger(endpoint)?'<button role="menuitem" data-drawing-action="vertex">Remove vertex</button>':''}<button role="menuitem" data-drawing-action="delete">Delete ${name}</button>`;
   menu.onclick=e=>{const action=e.target.closest('[data-drawing-action]')?.dataset.drawingAction;if(!action)return;menu.hidden=true;if(action==='edit'){editMarker(drawing);}else if(action==='insert'){const index=Number.isInteger(endpoint)?Math.min(endpoint,drawing.points.length-2):0;change({type:'insert-point',drawingId:id,afterId:drawing.pointIds[index],position:drawing.points[index].map((n,i)=>(n+drawing.points[index+1][i])/2)});}else if(action==='vertex'){change({type:'delete-point',drawingId:id,pointId:drawing.pointIds[endpoint]});}else{change(drawing.kind==='marker'?{type:'delete-marker',markerId:id}:{type:'delete-drawing',drawingId:id});$('#map').focus();}};
@@ -737,7 +878,7 @@ function mapWarpstones(unit){
     for(const [end,stone] of pair.entries()){
       if(!onMap(stone,mapLayer))continue;
       markers.push({
-        id:`warpstone:${index}:${end}`,number:index+1,color:stone.color,point:mapCoordinates(stone,mapLayer),
+        id:`warpstone:${index}:${end}`,number:index+1,end,color:stone.color,point:mapCoordinates(stone,mapLayer),
         size,radius:14*size+2*unit,maxDisplacement:0
       });
     }
@@ -761,21 +902,66 @@ function renderCampfires(){
     g.append(svg('title',{},'Campfire'),svg('image',{href:'images/pois/bonfire.avif',x:-size/2,y:-size/2,width:size,height:size}));root.append(g);
   }
 }
-function renderWarpstones(stones){
+function routeArrowhead(x,y,angle,size,existing){
+  const head=existing??svg('path',{class:'route-arrowhead',d:'M0 0 L-14 -6 L-10 0 L-14 6 Z','pointer-events':'none'});
+  head.setAttribute('transform',`translate(${x} ${y}) rotate(${angle*180/Math.PI}) scale(${size/14})`);
+  return head;
+}
+function drawWarpstoneArrows(root,ends,actions,unit,obstacles){
+  const [{point:[ax,ay],size},{point:[bx,by]}]=ends;
+  const length=Math.hypot(bx-ax,by-ay)/unit;
+  if(!length)return;
+  // Lay out paths in screen pixels along A → B, reversing only the direction
+  // of individual arrows. Each trip keeps its own lane, even on a return.
+  const angle=Math.atan2(by-ay,bx-ax),cos=Math.cos(angle),sin=Math.sin(angle);
+  const group=svg('g',{class:'warpstone-arrows','pointer-events':'none',transform:`translate(${ax} ${ay}) rotate(${angle*180/Math.PI}) scale(${unit})`});
+  const markers=obstacles.map(({point:[x,y],radius})=>({
+    x:((x-ax)*cos+(y-ay)*sin)/unit,y:((y-ay)*cos-(x-ax)*sin)/unit,r:radius/unit
+  }));
+  const gap=Math.min(16,Math.min(64,length*.35)/Math.max(1,actions.length-1));
+  const padding=Math.min(length*.28,18*size/unit+9);
+  const span=length-2*padding,head=Math.min(14,span*.48);
+  for(const [i,action] of actions.entries()){
+    const lane=(i-(actions.length-1)/2)*gap*(action.end?-1:1);
+    const y=lane*.75,curve=lane*1.25;
+    const tip=warpstoneArrowTip(markers,{length,padding,head,y,reverse:action.end});
+    const base=tip-head*.65,mid=(padding+base)/2;
+    const arrow=svg('g',{class:'warpstone-route-arrow','data-action-id':action.id,color:colorAtPull(action.at),
+      transform:action.end?`translate(${length} 0) rotate(180)`:''});
+    const shaft={d:`M ${padding} ${y} Q ${mid} ${curve} ${base} ${y}`,fill:'none','stroke-dasharray':'7 6','stroke-linecap':'round'};
+    arrow.append(svg('path',{...shaft,class:'route-arrow-shadow'}),
+      svg('path',{...shaft,class:'warpstone-shaft',stroke:'currentColor','stroke-width':3}),
+      routeArrowhead(tip,y,Math.atan2(y-curve,tip-mid),head));
+    group.append(arrow);
+  }
+  // Keep the numbers readable where an arrow crosses a different pair.
+  root.prepend(group);
+}
+function renderWarpstones(stones,unit,visible,radius){
   const root=$('#warpstone-markers');root.replaceChildren();
   if(!stones.length)return;
+  const passages=routeArrows.checked?Map.groupBy(routeActions(route).filter(a=>a.kind==='warpstone'),a=>a.pair):new Map();
+  const obstacles=passages.size?visible.map(p=>({point:markerCoordinates(p),radius:radius*enemyMarkerScale(enemies.get(p.id))})):[];
   for(const [number,ends] of Map.groupBy(stones,stone=>stone.number)){
     const color=ends[0].color;
     const pair=svg('g',{class:'warpstone-pair','data-color':color,'pointer-events':'none'});
-    if(ends.length===2){
+    // Both ends share a soft halo without blurring the map on every pan.
+    const glow=svg('radialGradient',{id:'warpstone-glow-'+number});
+    for(const [offset,opacity] of [[.5,.9],[.7,.48],[.84,.14],[1,0]]){
+      glow.append(svg('stop',{offset,'stop-color':'currentColor','stop-opacity':opacity}));
+    }
+    pair.append(glow);
+    if(ends.length===2&&passages.has(number)){
+      drawWarpstoneArrows(root,ends,passages.get(number),unit,obstacles);
+    }else if(ends.length===2){
       const [{point:[x1,y1]},{point:[x2,y2]}]=ends;
       pair.append(svg('line',{class:'warpstone-link',x1,y1,x2,y2,'vector-effect':'non-scaling-stroke'}));
     }
-    for(const {point:[x,y],size} of ends){
-      const marker=svg('g',{'data-warpstone':number,transform:`translate(${x} ${y}) scale(${size})`,
-        role:'img',tabindex:0,'aria-label':`Greater Warpstones · Pair ${number} · ${color}`});
+    for(const {point:[x,y],size,end} of ends){
+      const marker=svg('g',{'data-warpstone':number,'data-end':end,transform:`translate(${x} ${y}) scale(${size})`,
+        role:'button',tabindex:0,'aria-disabled':String(!canEdit()),'aria-label':`Warpstone ${stoneLabel(number,end)}`});
       marker.append(
-        svg('ellipse',{class:'warpstone-aura',rx:10.5,ry:15,fill:'currentColor',filter:'url(#warpstone-glow)'}),
+        svg('ellipse',{class:'warpstone-aura',rx:15,ry:21,fill:`url(#${glow.id})`}),
         svg('ellipse',{rx:8.5,ry:13.4,fill:'currentColor',stroke:'#090c16','stroke-width':3.4}),
         svg('ellipse',{class:'warpstone-highlight',rx:10.5,ry:15.5}),
         svg('ellipse',{class:'warpstone-rim',rx:7.5,ry:12.4,fill:'url(#warpstone-depth)',stroke:'currentColor','stroke-width':2.5}),
@@ -823,8 +1009,11 @@ function resizeMapMarkers(){
 function updateMarkerGeometry(cached,x,y,r,unit){
   const {group,circles,images,badges}=cached;
   group.removeAttribute('transform');
+  const moved=cached.x!==x||cached.y!==y;
+  cached.x=x;cached.y=y;
   for(const {node,offset} of circles){
-    node.setAttribute('cx',x);node.setAttribute('cy',y);node.setAttribute('r',r+offset*unit);
+    if(moved){node.setAttribute('cx',x);node.setAttribute('cy',y);}
+    node.setAttribute('r',r+offset*unit);
   }
   for(const image of images){
     image.setAttribute('x',x-r);image.setAttribute('y',y-r);image.setAttribute('width',r*2);image.setAttribute('height',r*2);
@@ -843,9 +1032,12 @@ function updateMarkerGeometry(cached,x,y,r,unit){
   }
   markerScaleTargets.push({group,x,y});
 }
-function renderMap({zoomOnly=false}={}){
+function renderMap({zoomOnly=false,pullsOnly=false}={}){
   if(!mapLayer||!view)return;
   $('#enemy-menu').hidden=true;$('#tooltip').hidden=true;
+  // Read the viewport before changing the viewBox so a wheel tick doesn't
+  // force layout of the old SVG geometry at the new zoom.
+  const unit=mapRenderDeferred?null:scale(),radius=mapRenderDeferred?null:mapMarkerRadius(unit);
   $('#map').setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);
   // Resize at most once per frame during a pinch; collision avoidance waits
   // until the gesture ends so marker centers never shuffle under fingers.
@@ -854,8 +1046,8 @@ function renderMap({zoomOnly=false}={}){
     cursorUI?.refresh();return;
   }
   cancelAnimationFrame(markerScaleFrame);markerScaleFrame=null;
-  const showIcons=$('#show-mob-icons').checked;
-  const unit=scale(),radius=mapMarkerRadius(unit),owners=assigned();
+  const showIcons=$('#show-mob-icons').checked,owners=assigned();
+  pullsOnly=pullsOnly&&!logPreview&&markerScaleFactor===1;
   renderedMarkerRadius=radius;markerScaleFactor=1;markerScaleTargets=[];
   // Lay out every placement, even when filtered, so selection and search do not
   // make neighbors jump. Recompute from source points at the current zoom.
@@ -867,14 +1059,17 @@ function renderMap({zoomOnly=false}={}){
   layoutMarkers.push(...warpstones);
   const layoutKey=JSON.stringify([unit,layoutMarkers]);
   if(layoutKey!==enemyMarkerLayoutKey){
+    pullsOnly=false;
     enemyMarkerCenters=separateMarkerCenters(layoutMarkers,0,.25,{tolerance:.02*unit});enemyMarkerLayoutKey=layoutKey;
   }
   const visible=visiblePositions(),sorted=[...visible].sort((a,b)=>Number(enemies.get(a.id)?.isBoss)-Number(enemies.get(b.id)?.isBoss));
-  zoomOnly=zoomOnly&&sorted.length===markerGeometry.size&&sorted.every(p=>markerGeometry.has(p.placementId));
+  // "Hide unselected" can change the visible set even on a single click.
+  const reuseMarkers=(zoomOnly||pullsOnly)&&sorted.length===markerGeometry.size&&sorted.every(p=>markerGeometry.has(p.placementId));
+  zoomOnly=zoomOnly&&reuseMarkers;
   if(zoomOnly)resizeMapStart(unit);
   else{renderMapStart(unit);renderBloodTowers();}
   if(!zoomOnly)renderCampfires();
-  if(!zoomOnly||warpstones.length)renderWarpstones(warpstones);
+  if(!zoomOnly||warpstones.length)renderWarpstones(warpstones,unit,visible,radius);
   let trailRoot=$('#log-movement');
   if(!trailRoot){trailRoot=svg('g',{id:'log-movement','pointer-events':'none','aria-label':'Approximate party movement'});$('#markers').before(trailRoot);}
   if(!zoomOnly)trailRoot.replaceChildren();
@@ -887,7 +1082,7 @@ function renderMap({zoomOnly=false}={}){
     }
   }
   const markerRoot=$('#markers');
-  if(!zoomOnly){markerRoot.replaceChildren();$('#patrols').replaceChildren();$('#status-badges').replaceChildren();markerGeometry=new Map();}
+  if(!reuseMarkers){markerRoot.replaceChildren();$('#patrols').replaceChildren();$('#status-badges').replaceChildren();markerGeometry=new Map();}
   $('#pack-labels').replaceChildren();$('#pack-efficiency').replaceChildren();$('#pack-health').replaceChildren();
   $('#pull-outlines').replaceChildren();$('#pull-labels').replaceChildren();
   const pullShadowTimeline=route.shadow?shadowTimeline(route,dungeon,enemies):[];
@@ -900,23 +1095,31 @@ function renderMap({zoomOnly=false}={}){
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
     const singlePack=new Set(pull.enemies.map(id=>positions.get(id)?.packId).filter(Boolean)).size===1;
     const right=Math.max(...xs)+padding+15*unit;
-    const x=singlePack?(right+11*unit>view.x+view.w?Math.min(...xs)-padding-15*unit:right):(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
+    const labelX=singlePack?(right+11*unit>view.x+view.w?Math.min(...xs)-padding-15*unit:right):(Math.min(...xs)+Math.max(...xs))/2;
+    const badge=pullShadowTimeline[i]?.spawns?[18*unit,-9*unit]:null;
+    const [x,y]=pullLabelPosition(labelX,(Math.min(...ys)+Math.max(...ys))/2,warpstones,unit,badge);
     const label=svg('g',{'data-pull-label':pull.id});
     label.append(svg('circle',{cx:x,cy:y,r:11*unit,fill:pull.color,stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),svg('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':12*unit,'font-weight':700,fill:'#fff'},i+1));
-    if(pullShadowTimeline[i]?.spawns){
-      const iconX=x+18*unit,iconY=y-9*unit,iconRadius=11*.9*unit;
+    if(badge){
+      const iconX=x+badge[0],iconY=y+badge[1],iconRadius=11*.9*unit;
       const icon=svg('image',{href:'images/modifiers/shadow-lord.avif',x:iconX-iconRadius,y:iconY-iconRadius,width:iconRadius*2,height:iconRadius*2,'clip-path':'url(#mob-portrait-clip)','aria-label':`Shadow Lord ×${pullShadowTimeline[i].spawns}`});
       icon.append(svg('title',{},`Shadow Lord ×${pullShadowTimeline[i].spawns}`));label.append(svg('circle',{cx:iconX,cy:iconY,r:iconRadius,fill:'#111820',stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),icon);
     }
     $('#pull-labels').append(label);
   }
   const visiblePacks=new Set(visible.map(p=>p.packId));
-  if(!zoomOnly)for(const {packId,points} of mapPatrols(currentPositions().filter(p=>visiblePacks.has(p.packId)),mapLayer)){
+  if(!reuseMarkers)for(const {packId,points} of mapPatrols(currentPositions().filter(p=>visiblePacks.has(p.packId)),mapLayer)){
     $('#patrols').append(svg('polyline',{'data-pack':packId,class:'patrol-path',points:points.map(xy=>xy.join(',')).join(' '),fill:'none',stroke:'#ded8cc','stroke-width':1.8,'stroke-dasharray':'5 4','vector-effect':'non-scaling-stroke',opacity:.65}));
   }
   for(const p of sorted){
     const enemy=enemies.get(p.id),own=owners.get(p.placementId),chicken=!enemy?.isBoss&&(route.excluded.includes(p.placementId)||logPreview&&logChickenPreview.has(p.placementId)),[x,y]=markerCoordinates(p),r=radius*enemyMarkerScale(enemy);
-    if(zoomOnly){updateMarkerGeometry(markerGeometry.get(p.placementId),x,y,r,unit);continue;}
+    const cached=reuseMarkers&&markerGeometry.get(p.placementId);
+    if(zoomOnly){updateMarkerGeometry(cached,x,y,r,unit);continue;}
+    if(cached&&cached.pullColor===own?.pull.color){
+      for(const {group} of cached.badges)markerScaleTargets.push({group,x,y});
+      markerScaleTargets.push({group:cached.group,x,y});
+      continue;
+    }
     const badges=[];
     const portrait=chicken?chickenIcon:showIcons&&availableImage(enemy),hasPortrait=portrait&&!failedMobImages.has(portrait);
     const empowered=isEmpowered(p);
@@ -960,14 +1163,17 @@ function renderMap({zoomOnly=false}={}){
     }
     if(own)group.append(svg('circle',{cx:x,cy:y,r,fill:'none',class:'assigned-ring-outline','pointer-events':'none'}));
     group.append(svg('circle',{cx:x,cy:y,r,fill:'none',stroke:chicken?'#ffcd70':color,class:'mob-ring'+(enemy?.isBoss?' boss-ring':'')+(own?' assigned-ring':'')+(chicken?' chicken-ring':'')}));
-    appendEnemyFocus(group);
-    markerRoot.append(group);
-    markerGeometry.set(p.placementId,{group,badges,
+    appendEnemyFocus(group,unit);
+    if(cached){
+      cached.group.replaceWith(group);
+      for(const badge of cached.badges)badge.group.remove();
+    }else markerRoot.append(group);
+    markerGeometry.set(p.placementId,{group,badges,x,y,pullColor:own?.pull.color,
       circles:[...group.querySelectorAll('circle:not(.mob-focus-ring)')].map(node=>({node,offset:(Number(node.getAttribute('r'))-r)/unit})),
       images:[...group.querySelectorAll('image')]});
     markerScaleTargets.push({group,x,y});
   }
-  setHoveredPack(hoveredPack);
+  if(!zoomOnly)setHoveredPack(hoveredPack);
   renderModifierHighlight();
   if(!zoomOnly)for(const group of $$('#markers > g'))if(logHighlights.has(group.dataset.placement)){
     const ring=group.querySelector('.mob-ring');if(!ring)continue;
@@ -1021,13 +1227,82 @@ function renderMap({zoomOnly=false}={}){
       $('#pack-labels').append(svg('text',{x,y,'text-anchor':'middle','font-size':10*unit,'font-family':'Segoe UI,sans-serif',fill:'#e6e4dc',stroke:'#0a1119','stroke-width':3*unit,'paint-order':'stroke','stroke-linejoin':'round'},label));
     }
   }
-  $('#drawings').replaceChildren();for(const d of [...route.drawings,...route.markers.map(markerAnnotation)]){const projected=drawingOnMap(drag?.edit?.id===d.id?drag.edit:d,mapLayer,dungeon);if(projected)drawAnnotation(projected,$('#drawings'),unit);}
+  const drawings=$('#drawings');
+  drawings.classList.toggle('editable',canEdit()&&tool!=='split');
+  drawings.replaceChildren();
+  const shrouds=new Map();
+  if(routeArrows.checked)for(const [index,action] of routeActions(route).entries()){
+    if(action.kind==='shroud')shrouds.set(action.id,index);
+  }
+  for(const d of [...route.drawings,...route.markers.map(markerAnnotation)]){
+    const projected=drawingOnMap(drag?.edit?.id===d.id?drag.edit:d,mapLayer,dungeon);
+    if(projected)drawAnnotation(projected,drawings,unit,warpstones,shrouds.get(d.id));
+  }
+  highlightAction($('#pulls .route-action:hover, #pulls .route-action:focus-visible'));
   renderDraft();cursorUI?.refresh();
 }
-function drawAnnotation(d,root,unit){
+function positionRelicIcon(endpoint,x,y,unit){
+  const frame=endpoint.querySelector('.relic-frame'),image=endpoint.querySelector('image');
+  frame.setAttribute('cx',x);frame.setAttribute('cy',y);
+  image.setAttribute('x',x-13*unit);image.setAttribute('y',y-13*unit);
+}
+function shroudGuide(index){
+  const actions=routeActions(route),current=actions[index],at=current?.at??actionGap(route,activePull);
+  const color=colorAtPull(at),next=current&&actions[index+1];
+  // Only an entrance immediately after this Shroud takes precedence. An
+  // intervening pull changes the gap, even if the next action is a Warpstone.
+  if(next?.kind==='warpstone'&&next.at===at&&activeDifficultyModifiers(route).includes('warpstones')){
+    const stone=dungeon.warpstones[next.pair-1][next.end];
+    return {color,targets:onMap(stone,mapLayer)?[coordinates(stone)]:[]};
+  }
+  const members=route.pulls[at]?.enemies??[];
+  return {color,targets:members.map(id=>positions.get(id)).filter(p=>p&&onMap(p,mapLayer)).map(coordinates)};
+}
+function positionShroudPath(group,handles,end,unit){
+  // The destination is chosen in map space. Use the visible handles here,
+  // since they can shift away from Warpstones as the map zooms.
+  const head=group.querySelector('.route-arrowhead');
+  let base;
+  if(end!==null){
+    const [x,y]=handles[end],[sx,sy]=handles[1-end];
+    const dx=x-sx,dy=y-sy,length=Math.hypot(dx,dy);
+    const radius=15*unit,inset=radius+unit;
+    const size=Math.min(14*unit,length-radius-inset);
+    if(size>=7*unit){
+      const back=distance=>[x-dx*distance/length,y-dy*distance/length];
+      const tip=routeArrowhead(...back(inset),Math.atan2(dy,dx),size,head);
+      if(!head)group.append(tip);
+      base=back(inset+size*.65);
+    }
+  }
+  if(!base)head?.remove();
+  // Start the dash pattern under the arrowhead, never past its point.
+  const shaft=base?[base,handles[1-end]]:handles;
+  const coords=shaft.map(p=>p.join(',')).join(' ');
+  for(const line of group.querySelectorAll('polyline'))line.setAttribute('points',coords);
+}
+function previewDrawingDrag(drawing){
+  if(!relicIcons[drawing.kind])return renderMap();
+  const group=drawingGroup(drawing.id),projected=drawingOnMap(drawing,mapLayer,dungeon);
+  if(!group||!projected)return renderMap();
+  // Keep the captured icons and their white frames mounted while moving.
+  group.classList.add('editing');
+  const {points}=projected,unit=scale();
+  const handles=drawing.kind==='invis'?shroudHandles(points,mapWarpstones(unit),unit):points;
+  const path=group.querySelector('.shroud-path');
+  if(path){
+    const index=routeActions(route).findIndex(a=>a.id===drawing.id);
+    positionShroudPath(path,handles,shroudDestination(points,shroudGuide(index).targets),unit);
+  }else for(const line of group.querySelectorAll('polyline'))line.setAttribute('points',handles.map(p=>p.join(',')).join(' '));
+  for(const handle of group.querySelectorAll('[data-endpoint]')){
+    const [x,y]=handles[handle.dataset.endpoint];
+    positionRelicIcon(handle,x,y,unit);
+  }
+}
+function drawAnnotation(d,root,unit,warpstones,shroudIndex){
   const color=relicColors[d.kind]||d.color;
   const isDraft=d.id==='draft',width=d.kind==='line'?(d.width||3):3;
-  const g=svg('g',{'data-drawing':d.id,class:`annotation${drag?.edit?.id===d.id?' editing':''}`,...(!isDraft?{tabindex:0,role:'group','aria-label':d.kind==='line'?'Arrow':d.kind==='note'?'Note: '+d.text:d.kind}:{'pointer-events':'none'})});
+  const g=svg('g',{'data-drawing':d.id,class:`annotation${drag?.edit?.id===d.id?' editing':''}`,...(!isDraft?{tabindex:0,role:'group','aria-label':d.kind==='line'?'Arrow':d.kind==='note'?'Note: '+d.text:d.kind==='invis'?'Shroud':d.kind}:{'pointer-events':'none'})});
   if(['marker','note'].includes(d.kind)){
     if(!isDraft){g.setAttribute('data-endpoint','0');g.classList.add('annotation-handle');}
     const icon=markerIcon(d),symbol=markerSymbol(icon),number=numberedAnnotations(route).findIndex(item=>item.id===d.id)+1;
@@ -1037,7 +1312,8 @@ function drawAnnotation(d,root,unit){
     else g.append(svg('text',{x,y:y+4*unit,'text-anchor':'middle','font-size':12*unit,'font-weight':700,fill:color},icon==='number'?number:legacyMarkerGlyph(icon)));
     const text=d.text||d.label||'';if(text.trim())g.append(svg('title',{},text));
   }else{
-    const points=d.points.map(p=>p.join(',')).join(' ');
+    const handles=d.kind==='invis'&&!isDraft?shroudHandles(d.points,warpstones,unit):d.points;
+    const points=handles.map(p=>p.join(',')).join(' ');
     let arrowhead='none';
     if(d.kind==='line'&&d.points.length>=2){
       // Explicit fill also works in Safari versions without context-stroke.
@@ -1046,16 +1322,30 @@ function drawAnnotation(d,root,unit){
     }
     // Invisibility paths let pointer events reach mobs underneath; their endpoint icons remain interactive.
     if(!isDraft&&d.kind!=='invis')g.append(svg('polyline',{points,fill:'none',stroke:'transparent','stroke-width':Math.max(16,width*6),'vector-effect':'non-scaling-stroke','pointer-events':'stroke','stroke-linecap':'round'}));
-    g.append(svg('polyline',{class:'annotation-line',points,fill:'none',stroke:color,'stroke-width':width,'vector-effect':'non-scaling-stroke','stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':d.kind==='invis'?'7 6':d.kind==='portal'?'3 7':'none','marker-end':arrowhead,...(d.kind==='invis'?{'pointer-events':'none'}:{})}));
+    const line={points,fill:'none','vector-effect':'non-scaling-stroke','stroke-linecap':'round','stroke-linejoin':'round',
+      'stroke-dasharray':d.kind==='invis'?'7 6':d.kind==='portal'?'3 7':'none','marker-end':arrowhead};
+    const guide=d.kind==='invis'&&routeArrows.checked?shroudGuide(shroudIndex):null;
+    if(d.kind==='invis')line['pointer-events']='none';
+    const strokeLine=svg('polyline',{...line,class:'annotation-line',stroke:guide?'currentColor':color,'stroke-width':width});
+    if(guide){
+      const path=svg('g',{class:'shroud-path',color:guide.color,'pointer-events':'none'});
+      path.append(svg('polyline',{...line,class:'route-arrow-shadow'}),strokeLine);
+      positionShroudPath(path,handles,shroudDestination(d.points,guide.targets),unit);
+      g.append(path);
+    }else g.append(strokeLine);
     if(d.kind==='line'&&!isDraft)for(const [i,[x,y]]of d.points.entries())g.append(svg('circle',{class:'arrow-handle','data-endpoint':i,cx:x,cy:y,r:6*unit,fill:color,stroke:'#fff','stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
-    if(relicIcons[d.kind])for(const [i,[x,y]] of d.points.entries()){
+    if(relicIcons[d.kind])for(const [i,[x,y]] of handles.entries()){
       const endpoint=svg('g',isDraft?{}:{class:'annotation-handle','data-endpoint':i});
-      endpoint.append(svg('rect',{x:x-14*unit,y:y-14*unit,width:28*unit,height:28*unit,rx:4*unit,fill:'#1a2330',stroke:color,'stroke-width':2,'vector-effect':'non-scaling-stroke'}),svg('image',{href:relicIcons[d.kind],x:x-12*unit,y:y-12*unit,width:24*unit,height:24*unit,'pointer-events':'none'}));g.append(endpoint);
+      endpoint.append(
+        svg('circle',{class:'relic-frame',r:14*unit,fill:'#1a2330',stroke:color,'stroke-width':2,'vector-effect':'non-scaling-stroke'}),
+        svg('image',{href:relicIcons[d.kind],width:26*unit,height:26*unit,
+          preserveAspectRatio:'xMidYMid slice','clip-path':'url(#mob-portrait-clip)','pointer-events':'none'}));
+      positionRelicIcon(endpoint,x,y,unit);
+      g.append(endpoint);
     }
   }
   root.append(g);
 }
-function splitColor(){let index=route.pulls.length;while(route.pulls.some(p=>p.color===pullColor(index)))index++;return pullColor(index);}
 function splitPlan(line){
   const unit=scale(),radius=mapMarkerRadius(unit);
   const visible=currentPositions();
@@ -1066,7 +1356,7 @@ function renderSplitDraft(line){
   if(line.length!==2)return;
   const plan=splitPlan(line),unit=scale();
   if(plan){
-    const moved=new Set(plan.move),kept=new Set(plan.keep),color=route.pulls[plan.index].color,nextColor=route.pulls[plan.index+1]?.color||splitColor();
+    const moved=new Set(plan.move),kept=new Set(plan.keep),color=route.pulls[plan.index].color,nextColor=colorAtPull(plan.index+1);
     const rings=new Map($$('#markers .mob-ring').map(el=>[el.parentElement.dataset.placement,Number(el.getAttribute('r'))]));
     for(const p of currentPositions())if(moved.has(p.placementId)||kept.has(p.placementId)){
       const [cx,cy]=markerCoordinates(p);
@@ -1083,7 +1373,7 @@ function commitSplit(line){
   if(!plan){renderMap();toast('Draw through a pull with mobs on both sides.');return;}
   const id=uid();
   // Match adding a pull at the end and moving it: colors belong to list positions.
-  if(change([{type:'add-pull',id,color:splitColor()},{type:'move-pull',pullId:id,afterId:plan.pullId},{type:'assign-mobs',pullId:id,mobIds:plan.move,toggle:false}])){
+  if(change([{type:'add-pull',id},{type:'move-pull',pullId:id,afterId:plan.pullId},{type:'assign-mobs',pullId:id,mobIds:plan.move,toggle:false}])){
     activePull=plan.pullId;setTool('select');toast(`Pull split: ${plan.keep.length} + ${plan.move.length} mobs`);
   }
 }
@@ -1117,16 +1407,23 @@ function choosePacks(ids,options){
     return;
   }
   if(options?.newPull&&active()?.enemies.length&&members.length&&!route.pulls.some(p=>p.enemies.some(id=>members.includes(id)))){
-    const id=uid(),current=active(),commands=[{type:'add-pull',id,color:splitColor()}];
+    const id=uid(),current=active(),commands=[{type:'add-pull',id}];
     if(current)commands.push({type:'move-pull',pullId:id,afterId:current.id});
     commands.push({type:'assign-mobs',pullId:id,mobIds:members,toggle:false});
-    if(change(commands)){activePull=id;render();$('#pulls').querySelector(`[data-pull="${id}"]`)?.scrollIntoView({block:'nearest'});}
+    if(change(commands,{selectPull:id}))$('#pulls .pull-card.selected')?.scrollIntoView({block:'nearest'});
     return;
   }
   if(members.length){const commands=[];if(!active()){activePull=uid();commands.push({type:'add-pull',id:activePull});}commands.push({type:'assign-mobs',pullId:activePull,mobIds:members,toggle:options?.toggle??true});change(commands);}
 }
 function chooseEnemy(id,event){if(logPreview){logImportUI.choosePlacement(id);return;}choosePacks([id],{newPull:event?.shiftKey});}
-function commitDrawing(){if(draft.length!==2)return;const drawing={id:uid(),mapId:mapLayer.id,kind:tool,color:relicColors[tool]||arrowColor,...(tool==='line'?{width:arrowWidth}:{}),points:draft.map(p=>[...p])};draft=[];change({type:'add-drawing',...drawing});}
+function commitDrawing(){
+  if(draft.length!==2)return;
+  const drawing={type:'add-drawing',id:uid(),mapId:mapLayer.id,kind:tool,color:relicColors[tool]||arrowColor,
+    ...(tool==='line'?{width:arrowWidth}:{}),points:draft.map(p=>[...p])};
+  draft=[];
+  if(tool==='invis')addRouteAction({...drawing,at:actionGap(route,activePull)});
+  else change(drawing);
+}
 function showDialog(title,html){cursorUI?.pause();$('#dialog-title').textContent=title;$('#dialog-content').innerHTML=html;if(!$('#dialog').open)$('#dialog').showModal();}
 function showScoreInfo(){
   showDialog('Scoring',`
@@ -1134,11 +1431,11 @@ function showScoreInfo(){
     <p>Empowered multiplies kill score by ${gameServiceRules.empoweredScoreMultiplier}. Empowered and Stone Skin add health independently, with bonus scaling capped at difficulty ${gameServiceRules.modifierDifficultyCap}. Ultimatum increases boss health. The inspector, HP totals and pack efficiency use the selected difficulty.</p>
     <p>Choosing a difficulty or variant applies its affixes. Use the map toolbar to override them. A + marks a manually enabled affix and a − marks a disabled one. Choosing another difficulty resets these overrides.</p>
     <p>With Beguiler’s Presence, filled diamonds mark four predicted targets with reduced health. Hollow diamonds mark possible targets until you choose a difficulty. Mirror Images grant zero kill score.</p>
-    <p>Each pair of Greater Warpstones shares a color and number. Hover over either portal to highlight both ends.</p>
+    <p>Each pair of Greater Warpstones shares a color and number. Hover over either portal to highlight both ends. Click the entrance to add a Warpstone to the route.</p>
     <p>Shadow Lord uses cumulative kill score and rounded percentage thresholds. Ghorn and Witch contribute to orb generation. Every ${gameServiceRules.shadowOrbsPerLord} collected orbs can summon an Emissary.</p>
     <p class="muted">Orb totals assume successful pickups and spawns. Total route HP includes selected bosses and summoned Emissaries. Chicken targets use their own health and affix eligibility. Minimum group DPS divides total HP by the full dungeon timer, with no allowance for travel. Shadow Lord completion also requires defeating the summoned Emissaries.</p>`);
 }
-function showHelp(){showDialog('Start your route with a pull',`<div class="help-grid"><kbd>Click</kbd><span>Add an unassigned pack to the active pull, or remove an assigned pack from its current pulls.</span><kbd>Shift + Click</kbd><span>Add an unassigned pack to the active pull if it is empty; otherwise create a new pull immediately after it.</span><kbd>Right-click enemy</kbd><span>Add or remove one mob, toggle Chicken or Priority target, or choose Info for stats and abilities.</span><kbd>B / V</kbd><span>Box selection of whole packs / pack selection.</span><kbd>N</kbd><span>Create and select the next pull.</span><kbd>S</kbd><span>Split a pull: drag a line or click two points. The pull with the longest intersection is split; mobs closer to the previous pull or entrance stay first. The other part is inserted immediately after it. Preview rings show both groups; Esc cancels.</span><kbd>D · Esc</kbd><span>Draw an arrow with two clicks · cancel. Choose color and thickness beside the arrow tool. Hover an arrow and drag either endpoint.</span><kbd>Right-click drawing</kbd><span>Delete an arrow, portal or invisibility path; edit or delete a note. Hover a numbered note to read its text.</span><kbd>Scroll / F</kbd><span>Zoom / fit the map.</span><kbd>Drag</kbd><span>Pan the map. With other tools, drag using the right mouse button.</span><kbd>Ctrl + Z / Y</kbd><span>Undo / redo a change.</span></div><p>Drag pulls to reorder them. Clicking an assigned enemy removes its whole pack from the pulls it belongs to. Routes are stored in this browser; export a route string to keep a separate copy.</p><p>The counter uses the base kill scores of selected enemies. <button id="help-score" class="text-button">Shadow Lord calculations and limitations ↗</button></p>`);$('#help-score').onclick=showScoreInfo;}
+function showHelp(){showDialog('Start your route with a pull',`<div class="help-grid"><kbd>Click</kbd><span>Add an unassigned pack to the active pull, or remove an assigned pack from its current pulls.</span><kbd>Shift + Click</kbd><span>Add an unassigned pack to the active pull if it is empty; otherwise create a new pull immediately after it.</span><kbd>Right-click enemy</kbd><span>Add or remove one mob, toggle Chicken or Priority target, or choose Info for stats and abilities.</span><kbd>B / V</kbd><span>Box selection of whole packs / pack selection.</span><kbd>N</kbd><span>Create and select the next pull.</span><kbd>S</kbd><span>Split a pull: drag a line or click two points. The pull with the longest intersection is split; mobs closer to the previous pull or entrance stay first. The other part is inserted immediately after it. Preview rings show both groups; Esc cancels.</span><kbd>D · Esc</kbd><span>Draw an arrow with two clicks · cancel. Choose color and thickness beside the arrow tool. Hover an arrow and drag either endpoint.</span><kbd>Shroud</kbd><span>Draw a path with two clicks. Shrouds and Warpstones go before an empty pull or after a pull with mobs. The next pull is selected automatically and created if needed.</span><kbd>Warpstone</kbd><span>Click an entrance to add it. Click it again in the same gap to remove it.</span><kbd>Right-click drawing</kbd><span>Delete an arrow, portal or Shroud path; edit or delete a note. Hover a numbered note to read its text.</span><kbd>Scroll / F</kbd><span>Zoom / fit the map.</span><kbd>Drag</kbd><span>Pan the map. With other tools, drag using the right mouse button.</span><kbd>Ctrl + Z / Y</kbd><span>Undo / redo a change.</span></div><p>Drag pulls, Shrouds and Warpstones to reorder them. Hover over a card to highlight its path or entrance. Clicking an assigned enemy removes its whole pack from the pulls it belongs to. Routes are stored in this browser; export a route string to keep a separate copy.</p><p>The counter uses the base kill scores of selected enemies. <button id="help-score" class="text-button">Shadow Lord calculations and limitations ↗</button></p>`);$('#help-score').onclick=showScoreInfo;}
 function renderInspector(id){
   const p=positions.get(id);if(!p){inspected=null;$('#inspector').hidden=true;return;}inspected=id;const e=enemies.get(p.id),score=pointScore(p),abilities=enemyAbilities(data.abilities,p.id);
   $('#inspector').innerHTML=`<button class="close-inspector" aria-label="Close enemy details">×</button><div class="enemy-profile">${availableImage(e)?'<img src="'+availableImage(e)+'" alt="">':''}<div><h2>${esc(placementName(p,e))}</h2><small>${p.modifier?enemies.get(p.id).name:'G'+packNumbers.get(p.packId)} · ${e.isBoss?'Boss':e.canBeControlled?'Can be crowd-controlled':'Immune to crowd control'}</small></div></div><div class="enemy-facts"><div><span>Kill score</span>${fmt(score)} / ${pct(score/dungeon.requiredScore*100)}${bloodSummary([p])}</div>${route.difficulty===undefined?'':`<div><span>Health · ${esc(difficultyChoice(dungeon.id,route.difficulty)?.label??'')}</span>${hp(placementHealth(p,e,route),false)}</div>`}</div>${route.modifiers.empowered.active&&route.modifiers.empowered.enemies.includes(id)?'<small class="empowered-label">Empowered</small>':''}${!route.excluded.includes(id)&&isIllusionTarget(route,id)?'<small class="illusion-label">◆ Beguiler’s Presence</small>':''}<h3>ABILITIES · ${abilities.length}</h3>${abilities.length?abilities.map(a=>`<div class="ability"><strong>${esc(a.name)}</strong>${a.description?.replace(/<[^>]*>/g,'').trim()?'<p>'+esc(a.description.replace(/<[^>]*>/g,''))+'</p>':''}<small>${a.castInterruptibility==='always'?'Interruptible':a.castInterruptibility==='sometimes'?'Interruptibility depends on phase':a.castInterruptibility==='never'?'Not interruptible':''}${a.baseCooldownSeconds?' · CD '+fmt(a.baseCooldownSeconds)+' s':''}</small></div>`).join(''):'<p class="muted">No descriptions are available in the dataset.</p>'}`;
@@ -1160,15 +1457,16 @@ function clearEnemyFocus(){
   clearTimeout(enemyFocusTimer);focusedEnemies.clear();enemyFocusUntil=0;
   $$('.mob-focus-ring').forEach(ring=>ring.remove());
 }
-function appendEnemyFocus(group){
+function appendEnemyFocus(group,unit){
   if(!focusedEnemies.has(group.dataset.placement)||performance.now()>=enemyFocusUntil)return;
   const ring=group.querySelector('.mob-ring');
-  group.append(svg('circle',{cx:ring.getAttribute('cx'),cy:ring.getAttribute('cy'),r:Number(ring.getAttribute('r'))+7*scale(),class:'mob-focus-ring','pointer-events':'none',style:`animation-duration:${enemyFocusDuration}ms;animation-delay:${Math.min(0,enemyFocusUntil-performance.now()-enemyFocusDuration)}ms`}));
+  group.append(svg('circle',{cx:ring.getAttribute('cx'),cy:ring.getAttribute('cy'),r:Number(ring.getAttribute('r'))+7*unit,class:'mob-focus-ring','pointer-events':'none',style:`animation-duration:${enemyFocusDuration}ms;animation-delay:${Math.min(0,enemyFocusUntil-performance.now()-enemyFocusDuration)}ms`}));
 }
 function highlightEnemies(ids){
   clearTimeout(enemyHoverTimer);
   clearEnemyFocus();focusedEnemies=new Set(ids);enemyFocusUntil=performance.now()+enemyFocusDuration;
-  for(const group of $$('#markers > g'))appendEnemyFocus(group);
+  const unit=scale();
+  for(const group of $$('#markers > g'))appendEnemyFocus(group,unit);
   enemyFocusTimer=setTimeout(clearEnemyFocus,enemyFocusDuration);
 }
 function enemiesInViewport(ps){
@@ -1304,7 +1602,8 @@ function logPreviewRoute(fixture,state){
   });
   next.excluded=groups.flatMap(g=>g.excluded);
   next.priorityTargets=[];
-  next.drawings=fixture.drawings.filter(d=>state.complete||d.afterTime<=(state.pulls.at(-2)?.end??-Infinity)).map(({afterTime,...d})=>d);
+  Object.assign(next,logRouteActions(fixture,state,target));
+  if(next.actions.some(a=>a.kind==='warpstone')&&manualAffixAvailable(target.id,'warpstones'))setManualAffix(next,'warpstones',true);
   return {next,target};
 }
 async function previewLogRoute(fixture,state){
@@ -1398,8 +1697,18 @@ function search(){
   const result=effectivePositions(route,dungeon).filter(matchesSearch);const groups=new Map();result.forEach(p=>{const key=p.id+':'+p.packId+':'+!!p.sleeping;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);});
   $('#search-results').innerHTML=[...groups.values()].slice(0,35).map(ps=>`<button data-search-id="${ps[0].placementId}">${esc(placementName(ps[0],enemies.get(ps[0].id)))} <span class="muted">× ${ps.length} · G${packNumbers.get(ps[0].packId)}</span></button>`).join('')||'<p class="muted" style="padding:12px">No results found</p>';
 }
-function addPull(){const p=newPull(route.pulls.length);let index=route.pulls.length;while(route.pulls.some(pull=>pull.color===p.color))p.color=pullColor(++index);if(change({type:'add-pull',id:p.id,color:p.color})){activePull=p.id;render();$('#pulls').scrollTop=$('#pulls').scrollHeight;}}
-function movePullTo(id,to){const from=route.pulls.findIndex(p=>p.id===id),target=route.pulls[to];if(!target||from===to)return;change({type:'move-pull',pullId:id,[from<to?'afterId':'beforeId']:target.id});}
+function addPull(){const id=uid();if(change({type:'add-pull',id},{selectPull:id}))$('#pulls').scrollTop=$('#pulls').scrollHeight;}
+function moveRouteCard(card,to){
+  if(!card?.isConnected||!canEdit())return;
+  const list=$('#pulls'),from=Array.prototype.indexOf.call(list.children,card);
+  if(from<0||from===to||to<0||to>=list.children.length)return;
+  const kind=card.dataset.routeAction||'pull',id=card.dataset.id??card.dataset.pull;
+  if(change({type:'move-entry',kind,id,to})){
+    const target=list.children[to];
+    target.scrollIntoView({block:'nearest'});
+    return target;
+  }
+}
 function toggleRouteModifier(kind){
   if(!modifierAvailable(dungeon.id,kind))return;
   const mod=route.modifiers[kind],patch={active:!mod.active};
@@ -1457,6 +1766,14 @@ function bind(){
   }
   pullList.addEventListener('pointerover',e=>{if(e.pointerType==='touch'||pullTooltipTouch)return;const card=e.target.closest('[data-pull]');if(e.target.closest('button')){hidePullTooltip();return;}if(card&&(pullTip.hidden||pullTip.dataset.pull!==card.dataset.pull))showPullTooltip(card);});
   pullList.addEventListener('pointerout',e=>{if(e.pointerType==='touch')return;const card=e.target.closest('[data-pull]');if(card&&!card.contains(e.relatedTarget))deferHidePullTooltip();});
+  for(const name of ['pointerover','focusin'])pullList.addEventListener(name,e=>{
+    const card=e.target.closest('.route-action');
+    if(card&&!card.contains(e.relatedTarget)){hidePullTooltip();highlightAction(card);}
+  });
+  for(const name of ['pointerout','focusout'])pullList.addEventListener(name,e=>{
+    const card=e.target.closest('.route-action');
+    if(card&&!card.contains(e.relatedTarget))highlightAction(null);
+  });
   pullList.addEventListener('focusin',e=>{if(!pullTouchInput&&e.target.matches('.pull-card'))showPullTooltip(e.target);});
   pullList.addEventListener('focusout',deferHidePullTooltip);
   pullList.addEventListener('scroll',()=>{cancelPullHold();pullTouch=null;hidePullTooltip();});
@@ -1513,6 +1830,11 @@ function bind(){
   $('#clear-route').onclick=()=>{drag=null;draft=[];hideHover();$('#enemy-menu').hidden=true;$('#inspector').hidden=true;inspected=null;$('#map').classList.remove('dragging');closeArrowOptions();const commands=[{type:'clear-route'}];if(route.difficulty===undefined){const preset=newRoute(dungeon,data.manifest.buildId);applyModifierPresets(preset,dungeon,data['modifier-placements']);commands.push(...['empowered','ghorn','witch'].map(kind=>({type:'set-modifier',kind,patch:preset.modifiers[kind]})));}change(commands);setTool('select',{cancel:true});toast('Route cleared. Undo to restore it.');};
   $('#new-route').onclick=run(async()=>{if(canEdit()&&!roomSession&&await selectDungeon(dungeon.id,{fresh:true}))toast('New route created.');});
   $('#layers').onclick=()=>setDisplayOptions($('#layers-panel').hidden);
+  try{routeArrows.checked=localStorage.getItem('fellowship-show-route-arrows')!=='false';}catch{}
+  routeArrows.onchange=()=>{
+    try{localStorage.setItem('fellowship-show-route-arrows',String(routeArrows.checked));}catch{}
+    renderMap();
+  };
   if($('#show-floor-panel')){
     $('#show-floor-panel').checked=true;
     try{$('#show-floor-panel').checked=localStorage.getItem('fellowship-map-layer-panel')!=='false';}catch{}
@@ -1537,8 +1859,16 @@ function bind(){
   $('#pulls').onclick=e=>{
     if(suppressPullClick){suppressPullClick=false;e.preventDefault();return;}
     if(e.target.closest('textarea'))return;
-    const card=e.target.closest('[data-pull]');if(!card)return;const id=card.dataset.pull;const action=e.target.closest('[data-action]')?.dataset.action;
-    if(!action){activePull=id;render();return;}
+    const card=e.target.closest('.pull-card,.route-action');if(!card)return;
+    const action=e.target.closest('[data-action]')?.dataset.action;
+    if(card.dataset.routeAction){
+      const {id,routeAction}=card.dataset;
+      if(action==='delete')change(routeAction==='shroud'?{type:'delete-drawing',drawingId:id}:{type:'delete-warpstone',id});
+      else focusAction(card);
+      return;
+    }
+    const id=card.dataset.pull;
+    if(!action){lastWarpstone=null;activePull=id;render({pullsOnly:true});return;}
     const i=route.pulls.findIndex(p=>p.id===id),p=route.pulls[i];
     if(action==='focus'){focusEnemies(p.enemies);return;}
     if(action==='rename'){
@@ -1552,13 +1882,39 @@ function bind(){
         if(change(commands))$('#dialog').close();
       };return;
     }
-    if(action==='delete'){const commands=[{type:'delete-pull',pullId:id}];if(route.pulls.length===1)commands.push({type:'add-pull'});change(commands);}else movePullTo(id,i+(action==='up'?-1:1));
+    if(action==='delete'){const commands=[{type:'delete-pull',pullId:id}];if(route.pulls.length===1)commands.push({type:'add-pull'});change(commands);}
+    else moveRouteCard(card,cardIndex(card)+(action==='up'?-1:1));
   };
 
-  $('#pulls').onkeydown=e=>{if(e.target.matches('.pull-card')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();activePull=e.target.dataset.pull;render();}};
-  let draggedPull;
-  $('#pulls').ondragstart=e=>{if(pullTouchInput||e.target.closest('textarea,input,button')){e.preventDefault();return;}hidePullTooltip();draggedPull=e.target.closest('[data-pull]')?.dataset.pull;e.dataTransfer.effectAllowed='move';};
-  $('#pulls').ondragover=e=>e.preventDefault();$('#pulls').ondrop=e=>{e.preventDefault();const target=e.target.closest('[data-pull]')?.dataset.pull;if(!target||!draggedPull||target===draggedPull)return;movePullTo(draggedPull,route.pulls.findIndex(p=>p.id===target));draggedPull=null;};
+  const cardIndex=card=>Array.prototype.indexOf.call(pullList.children,card);
+  pullList.onkeydown=e=>{
+    if(!e.target.matches('.pull-card,.route-action'))return;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click();}
+    else if(e.altKey&&['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault();moveRouteCard(e.target,cardIndex(e.target)+(e.key==='ArrowUp'?-1:1))?.focus();
+    }
+  };
+  let draggedCard;
+  const clearDrop=()=>pullList.querySelector('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after');
+  pullList.ondragstart=e=>{
+    if(!canEdit()||pullTouchInput||e.target.closest('textarea,input,button')){e.preventDefault();return;}
+    hidePullTooltip();highlightAction(null);
+    draggedCard=e.target.closest('.pull-card,.route-action');e.dataTransfer.effectAllowed='move';
+  };
+  pullList.ondragover=e=>{
+    if(!draggedCard?.isConnected)return;
+    e.preventDefault();clearDrop();
+    const target=e.target.closest('.pull-card,.route-action');
+    if(target&&target!==draggedCard)target.classList.add(cardIndex(target)<cardIndex(draggedCard)?'drop-before':'drop-after');
+  };
+  pullList.ondrop=e=>{
+    e.preventDefault();clearDrop();
+    const target=e.target.closest('.pull-card,.route-action');
+    if(target)moveRouteCard(draggedCard,cardIndex(target));
+    draggedCard=null;
+  };
+  pullList.ondragend=()=>{clearDrop();draggedCard=null;};
+  pullList.ondragleave=e=>{if(!pullList.contains(e.relatedTarget))clearDrop();};
   const map=$('#map');
   const touches=new Map();
   let touchGesture=false,touchFrame=null,longPressTimer=null;
@@ -1612,11 +1968,14 @@ function bind(){
     suppressClick=false;
     const pan=e.button===2||tool==='select';
     drag={start:point(e),client:[e.clientX,e.clientY],view:{...view},pan,moved:false,box:tool==='box'&&e.button===0,target:e.target.closest('[data-placement]')?.dataset.placement,drawing:e.target.closest('[data-drawing]')?.dataset.drawing};
+    if(tool==='select'&&e.button===0)drag.stone=e.target.closest('[data-warpstone]');
     const endpoint=e.target.closest('[data-endpoint]'),drawing=annotation(drag.drawing);drag.vertex=endpoint?Number(endpoint.dataset.endpoint):undefined;
     drag.split=tool==='split'&&e.button===0&&canEdit();
     if(canEdit()&&tool!=='split'&&e.button===0&&endpoint&&drawing){
       drag.edit=structuredClone(drawing);drag.endpoint=Number(endpoint.dataset.endpoint);drag.pan=false;drag.box=false;
-      drag.offset=drawingOnMap(drawing,mapLayer,dungeon).points[drag.endpoint].map((v,i)=>v-drag.start[i]);
+      const points=drawingOnMap(drawing,mapLayer,dungeon).points;
+      const handles=drawing.kind==='invis'?shroudHandles(points,mapWarpstones(scale()),scale()):points;
+      drag.offset=handles[drag.endpoint].map((v,i)=>v-drag.start[i]);
     }
     map.setPointerCapture(e.pointerId);if(drag.pan)map.classList.add('dragging');
     if(e.pointerType==='touch'&&(drag.target||drag.drawing)){
@@ -1643,7 +2002,7 @@ function bind(){
     if(drag){
       if(Math.hypot(e.clientX-drag.client[0],e.clientY-drag.client[1])>4){drag.moved=true;cancelLongPress();}
       if(drag.split&&drag.moved){drag.end=point(e);renderSplitDraft([drag.start,drag.end]);}
-      else if(drag.edit&&drag.moved){const pos=draggedDrawingPoint(e,drag);if(pos){drag.edit.points[drag.endpoint]=pos;renderMap();}}
+      else if(drag.edit&&drag.moved){const pos=draggedDrawingPoint(e,drag);if(pos){drag.edit.points[drag.endpoint]=pos;previewDrawingDrag(drag.edit);}}
       else if(drag.pan&&drag.moved){const now=point(e);view.x+=drag.start[0]-now[0];view.y+=drag.start[1]-now[1];$('#map').setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);cursorUI?.refresh();$('#tooltip').hidden=true;}
       else if(drag.box&&drag.moved){const now=point(e);$('#draft').replaceChildren(svg('rect',{x:Math.min(drag.start[0],now[0]),y:Math.min(drag.start[1],now[1]),width:Math.abs(now[0]-drag.start[0]),height:Math.abs(now[1]-drag.start[1]),fill:'#e4b76b22',stroke:'#e4b76b','stroke-width':1,'vector-effect':'non-scaling-stroke'}));}
       return;
@@ -1651,6 +2010,8 @@ function bind(){
     if(!$('#enemy-menu').hidden)return;
     if(draft.length===1&&['line','portal','invis','split'].includes(tool))renderDraft(point(e));
     if(tool==='split')return;
+    const entrance=e.target.closest('[data-warpstone]');
+    if(entrance){showWarpstoneTip(entrance,e);return;}
     const candidate=annotation(e.target.closest('[data-drawing]')?.dataset.drawing),note=['note','marker'].includes(candidate?.kind)?candidate:null;
     if(note){hideHover();if(!note.text?.trim())return;const tip=$('#tooltip');tip.dataset.placement='';tip.innerHTML=`<div class="note-tooltip-text">${esc(note.text)}</div>`;positionPopover(tip,e);return;}
     if(e.target.closest('[data-blood-tower]')){hideHover();const tip=$('#tooltip');tip.dataset.placement='';tip.innerHTML=`<strong>Blood tower</strong><span class="blood-value">${bloodRules.bloodPerTower} blood</span>`;positionPopover(tip,e);return;}
@@ -1669,6 +2030,7 @@ function bind(){
     if(endTouch(e))return;
     if(!drag)return;const state=drag;drag=null;map.classList.remove('dragging');if(map.hasPointerCapture(e.pointerId))map.releasePointerCapture(e.pointerId);suppressClick=state.moved;
     if(state.split&&state.moved){commitSplit([state.start,point(e)]);return;}
+    if(state.stone&&!state.moved&&e.button===0){suppressClick=true;toggleWarpstone(state.stone);return;}
     if(state.edit){
       suppressClick=true;
       if(state.moved){const pos=draggedDrawingPoint(e,state);if(pos)state.edit.points[state.endpoint]=pos;commitDrag(state);}
@@ -1693,6 +2055,8 @@ function bind(){
   };
   map.addEventListener('click',e=>{
     if(suppressClick){suppressClick=false;return;}
+    const entrance=e.target.closest('[data-warpstone]');
+    if(entrance&&tool==='select'){toggleWarpstone(entrance);return;}
     const mob=e.target.closest('[data-placement]')?.dataset.placement;
     if(tool==='select'){if(mob)chooseEnemy(mob,e);return;}
     if(['box','empowered','ghorn','witch'].includes(tool))return;
@@ -1702,7 +2066,21 @@ function bind(){
     if(tool==='split'){draft.push(pos);if(draft.length===2)commitSplit(draft);else renderDraft();return;}
     draft.push(pos);if(['line','portal','invis'].includes(tool)&&draft.length===2){if(Math.hypot(pos[0]-draft[0][0],pos[1]-draft[0][1])<4*scale()){draft.pop();return;}commitDrawing();setTool('select');}else renderDraft();
   });
-  map.addEventListener('keydown',e=>{const id=e.target.closest('[data-placement]')?.dataset.placement,drawing=e.target.closest('[data-drawing]')?.dataset.drawing;if(!id&&!drawing)return;if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const rect=e.target.getBoundingClientRect();(drawing?showDrawingMenu:showEnemyMenu)(drawing||id,{clientX:rect.right,clientY:rect.top});}else if(id&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(tool==='select')chooseEnemy(id);}});
+  map.addEventListener('keydown',e=>{
+    const entry=e.target.closest('[data-warpstone]');
+    if(entry&&(e.key==='Enter'||e.key===' ')){
+      e.preventDefault();
+      const {pair,end}=warpstoneAt(entry);
+      if(!e.repeat)toggleWarpstone(entry);
+      stoneMarker({pair,end})?.focus({preventScroll:true});
+      return;
+    }
+    const id=e.target.closest('[data-placement]')?.dataset.placement,drawing=e.target.closest('[data-drawing]')?.dataset.drawing;
+    if(!id&&!drawing)return;
+    if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){
+      e.preventDefault();const rect=e.target.getBoundingClientRect();(drawing?showDrawingMenu:showEnemyMenu)(drawing||id,{clientX:rect.right,clientY:rect.top});
+    }else if(id&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(tool==='select')chooseEnemy(id);}
+  });
   document.addEventListener('keydown',e=>{
     if(e.target.closest('input,textarea,select')||$('#dialog').open||$('#route-save-dialog').open||roomSession&&!roomSession.document||roomTransition)return;
     // Physical letter keys keep shortcuts independent of the active keyboard layout.

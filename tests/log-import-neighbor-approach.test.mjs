@@ -33,6 +33,8 @@ export function neighborFixture(){
       // Passive coordinates identify the spawn, but do not provide NPC chain aggro.
       {type:'applydebuff',timestamp:100,fight:5,sourceID:1,targetID:2,targetResources:resources(0),sourceResources:resources(-10000)},
       {type:'damage',timestamp:200,fight:5,sourceID:3,targetID:1,sourceResources:resources(-5000),targetResources:resources(-10000)},
+      {type:'death',timestamp:400,fight:5,targetID:2,targetInstance:1},
+      {type:'death',timestamp:450,fight:5,targetID:3,targetInstance:1},
     ]};
   return {log,options:{dungeon,presets:{},dungeonData:'custom',catalog:new Map([['a',{id:'a',name:'A',gameId:123}],['b',{id:'b',name:'B',gameId:124}]])}};
 }
@@ -48,7 +50,8 @@ test('An opt-in neighbor search keeps ordinary ranges, counts and exact identity
   assert.equal(result.variants[0].proximity[group.id].minDistance,12800,'player path distance is separate from the retained neighbor hypothesis');
   assert.deepEqual(result.variants[0].proximity[group.id].sources,['player']);
   assert.equal(result.variants[0].passage[group.id],null);
-  const extra=structuredClone(log);extra.events.push({...extra.events[1],timestamp:300,sourceInstance:2});
+  const extra=structuredClone(log);extra.events.splice(2,0,{...extra.events[1],timestamp:300,sourceInstance:2});
+  extra.events.push({type:'death',timestamp:500,fight:5,targetID:3,targetInstance:2});
   await assert.rejects(matchLiveLog(extra,{...options,neighborRadius:7500}),e=>e.diagnostics.counts.some(c=>c.observed>c.available));
   const unconfirmed=structuredClone(log);unconfirmed.events[0].targetResources.y=500;
   await assert.rejects(matchLiveLog(unconfirmed,{...options,neighborRadius:7500}));
@@ -63,6 +66,7 @@ test('Recovery lists missing mobs by pull, searches once, retains additions and 
   log.actors.push({id:4,type:'NPC',gameID:125});
   log.fight.dungeonPulls.push({id:2,startTime:500,endTime:1000});
   log.events.push({...log.events[1],timestamp:600,sourceID:4});
+  log.events.push({type:'death',timestamp:900,fight:5,targetID:4,targetInstance:1});
   const previousDocument=globalThis.document,previousWorker=globalThis.Worker,requests=[];
   globalThis.document={baseURI:'http://localhost/'};
   globalThis.Worker=class{

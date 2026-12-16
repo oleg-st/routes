@@ -78,6 +78,8 @@ test('A ranged opening on two patrolling types imports the pack without expandin
       {fight:1,type:'applydebuff',timestamp:1001,sourceID:1,targetID:2,targetResources:resources(5)},
       {fight:1,type:'cast',fake:true,timestamp:1470,sourceID:3,targetID:1,sourceResources:resources(300,50)},
       {fight:1,type:'begincast',timestamp:1470,sourceID:3,targetID:1,sourceResources:resources(300,50)},
+      {fight:1,type:'death',timestamp:4000,targetID:2,targetInstance:1},
+      {fight:1,type:'death',timestamp:4500,targetID:3,targetInstance:1},
     ]};
   const options={dungeon:{id:'test',name:'Test',mapImages:[],enemies},catalog:patrolCatalog,presets:{},dungeonData:'custom'};
   const result=await matchLiveLog(log,options);
@@ -99,6 +101,7 @@ test('Small spawn discrepancies do not lose ranged-pulled siblings in a full imp
       {fight:1,type:'applydebuff',timestamp:1001,sourceID:1,targetID:2,targetInstance:1,abilityGameID:1001241,targetResources:resources(4.53)},
       ...[1,2,3].map((instance,i)=>({fight:1,type:'damage',timestamp:5000+i*1000,sourceID:2,sourceInstance:instance,targetID:1,
         sourceResources:resources(-4500-i*300),targetResources:resources(-5000-i*300)})),
+      ...[1,2,3].map(targetInstance=>({fight:1,type:'death',timestamp:9000+targetInstance,targetID:2,targetInstance})),
     ]};
   const options={dungeon,catalog,presets:{},dungeonData:'custom'};
   const result=await matchLiveLog(log,options);

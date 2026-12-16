@@ -1,12 +1,13 @@
 import {LoroDoc, VersionVector, UndoManager} from 'loro-crdt';
 import {drawingMap} from '../map-views.js';
 import {hasCustomPullName,packDifficulty} from '../route-model.js';
+import {normalizeRouteActions} from '../route-actions.js';
 import {modifierAvailable,restrictRouteModifiers} from '../game-scoring.js';
 import {checkDifficulty,normalizeAffixOverrides} from '../difficulty.js';
 import {replacementMembers} from '../data/route-dictionary.js';
 import {assertRouteBuild} from '../route-build.js';
 import {modifierPlacementIds,nativeModifierSpawns} from '../data/modifier-spawns.js';
-import {SCHEMA_VERSION, MODIFIERS, invariant, record, id, string, role, assertPlayer, uuid, canonical} from './route-schema.js';
+import {SCHEMA_VERSION, MODIFIERS, invariant, record, id, string, role, assertPlayer, uuid, canonical, insertEntry, assignShroudEntry} from './route-schema.js';
 import {executeCommand} from './route-commands.js';
 import {selectRoute, canonicalRoute} from './route-selectors.js';
 
@@ -23,6 +24,10 @@ function makeContext(identity, {dungeon, enemies}) {
     difficulty(value,variant){return checkDifficulty(dungeon.id,value,variant);},
     modifier(kind) {invariant(modifierAvailable(dungeon.id,kind),'Modifier unavailable in this dungeon.');},
     map(key) {invariant(drawingMap(dungeon, key), 'Unknown map.');},
+    warpstone(pair, end) {
+      invariant(Number.isInteger(pair) && pair > 0 && (end === 0 || end === 1) &&
+        dungeon.warpstones?.[pair - 1]?.[end], 'Unknown Warpstone entrance.');
+    },
     originalMob(key) {invariant(placements.has(key), 'Unknown enemy placement.');},
     mob(key, doc) {
       if (placements.has(key)) return;
@@ -54,11 +59,12 @@ function checkPacket(packet, identity, kinds) {
   invariant(packet.bytes instanceof Uint8Array && packet.bytes.length > 0 && packet.bytes.length <= 32 * 1024 * 1024, 'Invalid document bytes.');
   return incoming;
 }
-function checkDocument(doc, identity) {
+function checkDocument(doc, identity, dungeon) {
   const origins = doc.getMap('identity').keys();
   invariant(origins.length === 1 && origins[0] === identityKey(identity), 'Binary document identity mismatch.');
   const view = selectRoute(doc, identity);
   string(view.name); invariant(view.name.trim(), 'Missing route name.');
+  if (view.actions) normalizeRouteActions(view, dungeon);
   return view;
 }
 function wrap(doc, identity, options) {
@@ -127,7 +133,7 @@ function wrap(doc, identity, options) {
         checkPacket(packet, identity, ['snapshot', 'update']);
         // Reject corrupt/foreign payloads without modifying the live document or firing its subscribers.
         const candidate = doc.fork();
-        try {candidate.import(packet.bytes); checkDocument(candidate, identity);} finally {candidate.free();}
+        try {candidate.import(packet.bytes); checkDocument(candidate, identity, options.dungeon);} finally {candidate.free();}
         const result = doc.import(packet.bytes);
         notifyPacket(packet); // Persist accepted remote bytes, including pending out-of-order operations.
         return result;
@@ -148,7 +154,7 @@ function wrap(doc, identity, options) {
 // Called once by the owner creating/migrating a route. Other participants restore its snapshot.
 export function createRouteDocument(route, options = {}) {
   const participantRole = role(options.role ?? 'player'); assertPlayer(participantRole);
-  record(route, ['version', 'id', 'buildId', 'dungeonId', 'name', 'shadow', 'modifiers', 'pulls', 'drawings', 'excluded', 'priorityTargets', 'markers','difficulty','difficultyVariant','affixOverrides']);
+  record(route, ['version', 'id', 'buildId', 'dungeonId', 'name', 'shadow', 'modifiers', 'pulls', 'drawings', 'actions', 'excluded', 'priorityTargets', 'markers','difficulty','difficultyVariant','affixOverrides']);
   const overrides = normalizeAffixOverrides(route.dungeonId, route.affixOverrides);
   route = restrictRouteModifiers(structuredClone(route));
   invariant(route.version === undefined || route.version === 2, 'Migrate legacy routes before creating a CRDT.');
@@ -172,7 +178,16 @@ export function createRouteDocument(route, options = {}) {
       if (value) execute({type: 'set-modifier', kind, patch: value});
     }
     for (const pull of initialPulls) execute({type: 'assign-mobs', pullId: pull.id, mobIds: pull.enemies ?? []});
-    for (const drawing of route.drawings ?? []) execute({...drawing, type: 'add-drawing'});
+    // Map draw order and route action order are independent. Assign missing
+    // legacy IDs before resolving references and insert each action once.
+    const drawings = (route.drawings ?? []).map(d => ({...d, id: d.id ?? uuid()}));
+    const actions = normalizeRouteActions({...route, pulls: initialPulls, drawings}, options.dungeon);
+    const drawingContext = {...context, deferActionOrder: true};
+    for (const drawing of drawings) executeCommand(doc, 'player', {...drawing, type: 'add-drawing'}, drawingContext);
+    for (const {kind, id, at, pair, end} of actions) {
+      if (kind === 'shroud') insertEntry(doc, assignShroudEntry(doc, id), at);
+      else execute({type: 'add-warpstone', id, at, pair, end});
+    }
     for (const marker of route.markers ?? []) execute({...marker, type: 'add-marker'});
     for (const mobId of route.excluded ?? []) execute({type: 'set-excluded', mobId, excluded: true});
     for (const mobId of route.priorityTargets ?? []) execute({type: 'set-priority-target', mobId, priority: true});
@@ -185,7 +200,7 @@ export function createRouteDocument(route, options = {}) {
     doc.getMap('meta').ensureMergeableMap('affixOverrides');
     for (const [kind, active] of Object.entries(overrides)) execute({type:'set-affix', kind, active});
     doc.commit({origin:'initialize'});
-    checkDocument(doc, identity);
+    checkDocument(doc, identity, options.dungeon);
     return wrap(doc, identity, {...options, role: participantRole});
   } catch (error) {doc.free(); throw error;}
 }
@@ -194,7 +209,7 @@ export function restoreRouteDocument(packet, options = {}) {
   role(options.role ?? 'spectator'); makeContext(identity, options);
   const doc = new LoroDoc(); // New random peer for every tab/session, including spectator.
   try {
-    doc.import(packet.bytes); checkDocument(doc, identity);
+    doc.import(packet.bytes); checkDocument(doc, identity, options.dungeon);
     return wrap(doc, identity, options);
   } catch (error) {doc.free(); throw error;}
 }

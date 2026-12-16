@@ -18,7 +18,7 @@ export function outsideBossCombat(usage,intervals){
 
 // Apply after excluding boss-combat usages. Long waits/wipes do not create a
 // second intended skip when both endpoints of the same relic remain nearby.
-export function deduplicateRelicUsages(usages,{sameEndpointRadius=250,overlappingInvisibilityRadius=1000}={}){
+export function deduplicateRelicUsages(usages,{sameEndpointRadius=250,overlappingInvisibilityRadius=1000,shroudGap}={}){
   if([sameEndpointRadius,overlappingInvisibilityRadius].some(r=>!Number.isFinite(r)||r<0))throw new Error('Invalid relic deduplication radius');
   const result=[],valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y);
   const close=(a,b,radius)=>Math.hypot(a.x-b.x,a.y-b.y)<=radius;
@@ -30,6 +30,8 @@ export function deduplicateRelicUsages(usages,{sameEndpointRadius=250,overlappin
       // Concurrent activations by nearby party members describe one skip.
       // Keep the earliest marker; individual visibility intervals stay intact.
       const overlap=usage.kind==='invis'&&Math.max(other.start.time,usage.start.time)<Math.min(other.end.time,usage.end.time);
+      // Reusing the same Shroud path after a different pull is a new step.
+      if(usage.kind==='invis'&&!overlap&&shroudGap&&shroudGap(usage.start.time)!==shroudGap(other.start.time))return false;
       const sameDirection=(b.x-a.x)*(d.x-c.x)+(b.y-a.y)*(d.y-c.y)>0;
       const radius=overlap&&sameDirection?Math.max(sameEndpointRadius,overlappingInvisibilityRadius):sameEndpointRadius;
       return close(a,c,radius)&&close(b,d,radius);

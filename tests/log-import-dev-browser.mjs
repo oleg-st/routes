@@ -30,7 +30,8 @@ try{
     const catalog=new Map([['mob',{id:'mob',gameId:123,name:'Mob'}]]);
     const log={complete:true,reportCode:'test',fight:{id:1,startTime:0,endTime:1000,dungeonPulls:[{id:1,startTime:0,endTime:1000}]},
       actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:123}],
-      events:[{fight:1,type:'damage',timestamp:100,sourceID:1,targetID:2,targetResources:{x:25,y:50,hitPoints:90,maxHitPoints:100}}]};
+      events:[{fight:1,type:'damage',timestamp:100,sourceID:1,targetID:2,targetResources:{x:25,y:50,hitPoints:90,maxHitPoints:100}},
+        {fight:1,type:'death',timestamp:900,targetID:2}]};
     return runLogMatching(log,{dungeon,catalog,presets:{},dungeonData:'custom',signal:AbortSignal.timeout(10000)});
   }).catch(error=>{throw new Error([error.message,...failed].join('\n'),{cause:error});});
   assert.deepEqual(failed,[]);

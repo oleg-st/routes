@@ -9,7 +9,8 @@ function example(){
   const hit=(targetID,x,timestamp=10000)=>({fight:5,type:'damage',timestamp,sourceID:1,targetID,targetInstance:1,
     sourceResources:{x,y:x,hitPoints:100,maxHitPoints:100},targetResources:{x,y:x,hitPoints:90,maxHitPoints:100}});
   const log={complete:true,reportCode:'c4nFLaThdAxtVpYv',fight:{id:5,name:'Test',startTime:0,endTime:30000,dungeonPulls:[{id:1,startTime:0,endTime:15000},{id:2,startTime:15000,endTime:30000}]},
-    actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:900},{id:3,type:'NPC',gameID:901,subType:'Boss'}],events:[hit(2,100),hit(3,10000,20000)]};
+    actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:900},{id:3,type:'NPC',gameID:901,subType:'Boss'}],
+    events:[hit(2,100),{fight:5,type:'death',timestamp:13000,targetID:2,targetInstance:1},hit(3,10000,20000)]};
   return {log,options:{dungeon,catalog,presets:{},dungeonData:'custom'}};
 }
 test('Explicit recovery imports observed members without inventing missing pack siblings',async()=>{
@@ -21,7 +22,8 @@ test('Explicit recovery imports observed members without inventing missing pack 
   assert.match(r.assumption,/Partial import/);assert.deepEqual(r.inferredPlacements,[]);
 });
 test('Recovery keeps one-to-one placement identity and reports duplicate observations',async()=>{
-  const {log,options}=example();log.events.splice(1,0,{...log.events[0],timestamp:11000,targetInstance:2});
+  const {log,options}=example();log.events.splice(1,0,{...log.events[0],timestamp:11000,targetInstance:2},
+    {fight:5,type:'death',timestamp:12000,targetID:2,targetInstance:2});
   const r=await matchLiveLog(log,{...options,allowPartial:true});
   assert.equal(r.partial.matched,2);assert.equal(r.partial.skipped.length,1);
   assert.deepEqual(Object.values(r.groups).flatMap(g=>g.enemies).sort(),['a','boss']);
@@ -47,6 +49,7 @@ test('Recovery does not turn an unsupported remote pack into a valid match',asyn
   options.dungeon.enemies.push({...options.dungeon.enemies[0],id:'remote',placementId:'remote',packId:'remote',worldPosition:{x:90000,y:90000}});
   log.actors.push({id:4,type:'NPC',gameID:902});
   log.events.push({...log.events[0],timestamp:12000,targetID:4,targetResources:{x:50000,y:50000,hitPoints:100,maxHitPoints:100}});
+  log.events.push({fight:5,type:'death',timestamp:14000,targetID:4,targetInstance:1});
   log.events.sort((a,b)=>a.timestamp-b.timestamp);
   const r=await matchLiveLog(log,{...options,allowPartial:true});
   assert.equal(r.partial.matched,2);assert.equal(r.partial.skipped[0].key,'4:1');

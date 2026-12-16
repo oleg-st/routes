@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {separateMarkerCenters} from '../map-geometry.js';
+import {pullLabelPosition,separateMarkerCenters,warpstoneArrowTip,shroudDestination} from '../map-geometry.js';
 import {enemyMarkerRadius} from '../data/enemy-marker-sizes.js';
 import {markerAnchor} from '../data/marker-anchors.js';
 import {mapViews,mapCoordinates} from '../map-views.js';
@@ -35,6 +35,23 @@ test('Game Vexira keeps her portrait inside the lair on both overviews without m
   assert.deepEqual(boss,original);
 });
 
+test('Pull numbers only shift at a Warpstone and recover their original position at higher zoom',()=>{
+  const stone={point:[100,100],size:1};
+  assert.deepEqual(pullLabelPosition(120,100,[],1),[120,100]);
+  assert.deepEqual(pullLabelPosition(120,100,[stone],1),[126,100]);
+  assert.deepEqual(pullLabelPosition(120,100,[stone],.5),[120,100]);
+  assert.deepEqual(pullLabelPosition(100,75,[stone],1),[100,69]);
+  assert.deepEqual(pullLabelPosition(100,100,[stone],1),[126,100]);
+  assert.deepEqual(pullLabelPosition(70,109,[stone],1,[18,-9]),[56,109]);
+  assert.deepEqual(stone.point,[100,100]);
+});
+
+test('A pull label cannot be pushed into the next entrance in a cluster',()=>{
+  const stones=[-120,-30,0,30,120].map(x=>({point:[x,0],size:1}));
+  assert.deepEqual(pullLabelPosition(0,0,stones,1),[0,31]);
+  assert.deepEqual(pullLabelPosition(0,0,stones.reverse(),1),[0,31]);
+});
+
 test('small overlaps stay in place and deeper overlaps stop at 25% of the smaller diameter',()=>{
   const slight=[{id:'a',point:[0,0],radius:10},{id:'b',point:[16,0],radius:10}];
   const unchanged=separateMarkerCenters(slight,0,.25);
@@ -56,6 +73,28 @@ test('Fixed service markers keep their full radius and exact position next to a 
     const [x,y]=layout.get(mob.id);
     assert.ok(Math.hypot(x-50,y-45)>=stone.radius+mob.radius-.01);
   }
+});
+
+test('Shroud points to the end nearest the next pull regardless of drawing order',()=>{
+  const points=[[10,20],[100,20]],targets=[[12,22],[85,20]];
+  assert.equal(shroudDestination(points,targets),0);
+  assert.equal(shroudDestination([...points].reverse(),targets),1);
+  assert.equal(shroudDestination(points,[[101,19]]),1);
+  assert.equal(shroudDestination(points,[[55,10]]),null);
+  assert.equal(shroudDestination(points,[]),null);
+  assert.equal(shroudDestination([points[0]],targets),null);
+});
+
+test('Warpstone arrowheads clear crowded exits in either direction and stay on the exit side',()=>{
+  const arrow={length:200,padding:20,head:14,y:10,reverse:false};
+  const pack=[{x:151,y:10,r:8},{x:177,y:10,r:8}];
+  const tip=warpstoneArrowTip(pack,arrow);
+  assert.ok(tip>100&&tip<143);
+  assert.equal(warpstoneArrowTip(pack,{...arrow,y:-10}),180);
+  assert.equal(warpstoneArrowTip(pack,{...arrow,reverse:true}),180);
+  const mirrored=pack.map(({x,y,r})=>({x:200-x,y:-y,r}));
+  assert.equal(warpstoneArrowTip(mirrored,{...arrow,reverse:true}),tip);
+  assert.ok(warpstoneArrowTip([{x:145,y:10,r:55}],arrow)>100);
 });
 
 test('marker radius grows continuously across zoom levels, including the former 1.5 threshold',()=>{

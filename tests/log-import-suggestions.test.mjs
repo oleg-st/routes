@@ -15,6 +15,7 @@ function example(){
     actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:123}],
     events:[40,260].map((x,i)=>({fight:1,timestamp:1000+i*500,type:'damage',sourceID:1,targetID:2,targetInstance:i+1,
       sourceResources:resources(1100),targetResources:resources(x)}))};
+  log.events.push(...[1,2].map(targetInstance=>({fight:1,type:'death',timestamp:3000,targetID:2,targetInstance})));
   return {log,options:{dungeon:{id:'test',name:'Test',mapImages:[],enemies},catalog,presets:{},dungeonData:'custom'}};
 }
 

@@ -57,6 +57,10 @@ try{
     assert.equal(await page.locator('#draft > g').count(),0);assert.equal(await drawings.count(),1);
     // Two-point relic paths delete from their endpoints and undo correctly.
     for(const [tool,y] of [['portal',460],['invis',540]]){
+      const frameColor=tool==='invis'?'rgb(187, 134, 252)':'rgb(112, 217, 255)';
+      const pullColor=()=>page.locator('.pull-card').last().evaluate(el=>getComputedStyle(el).borderLeftColor);
+      const expectedLine=tool==='invis'?await pullColor():frameColor;
+      assert.equal(await page.locator(`[data-tool=${tool}] img`).evaluate(img=>getComputedStyle(img).borderRadius),'50%');
       // Dragging must neither create a path nor leave a pending first point.
       await page.locator(`[data-tool=${tool}]`).click();
       await move(300,y);await page.mouse.down();await move(500,y);await page.mouse.up();
@@ -65,19 +69,64 @@ try{
       await click(300,y);await move(500,y);
       assert.equal(await drawings.count(),1);
       assert.equal(await page.locator('#draft .annotation-line').count(),1);
+      assert.equal(await page.locator('#draft circle.relic-frame').count(),2);
+      assert.equal(await page.locator('#draft .annotation-line').evaluate(el=>getComputedStyle(el).stroke),expectedLine);
+      assert.deepEqual(await page.locator('#draft circle.relic-frame').evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke)),[frameColor,frameColor]);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#draft > g').count(),0);
       await page.locator(`[data-tool=${tool}]`).click();await click(300,y);await click(500,y);
       assert.equal(await drawings.count(),2);
+      assert.equal(await drawings.nth(1).locator('.annotation-handle circle.relic-frame').count(),2);
+      assert.equal(await drawings.nth(1).locator('.annotation-handle image[clip-path="url(#mob-portrait-clip)"]').count(),2);
       const path=drawings.nth(1).locator('.annotation-line'),before=await path.getAttribute('points'),beforeView=await map.getAttribute('viewBox');
+      const frames=drawings.nth(1).locator('circle.relic-frame');
+      const colors=()=>frames.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke));
+      await move(400,y+60);
+      const lineColor=()=>path.evaluate(el=>getComputedStyle(el).stroke);
+      assert.equal(await lineColor(),expectedLine);
+      assert.equal(await path.getAttribute('stroke-dasharray'),tool==='invis'?'7 6':'3 7');
+      assert.deepEqual(await colors(),[frameColor,frameColor]);
+      for(const end of [0,1]){
+        await frames.nth(end).hover();
+        assert.equal(await frames.nth(end).evaluate(el=>getComputedStyle(el).cursor),'move');
+        assert.deepEqual(await colors(),['rgb(255, 255, 255)','rgb(255, 255, 255)']);
+        assert.equal(await lineColor(),expectedLine);
+        await move(400,y+60);
+        assert.deepEqual(await colors(),[frameColor,frameColor]);
+      }
       // Grab off-center to verify the icon does not jump to the pointer.
-      for(const x of [300,500]){await move(x+5,y+5);await page.mouse.down();await move(x+35,y+25);await page.mouse.up();}
+      for(const x of [300,500]){
+        await move(x+5,y+5);
+        const originalFrames=await frames.elementHandles();
+        await page.mouse.down();
+        // Pointer capture clears :hover before the 4px drag threshold.
+        for(const [dx,dy] of [[6,6],[12,10],[25,15],[35,25]]){
+          await move(x+dx,y+dy);
+          assert.deepEqual(await colors(),['rgb(255, 255, 255)','rgb(255, 255, 255)']);
+          assert.equal(await lineColor(),expectedLine);
+        }
+        for(const frame of originalFrames)assert.ok(await frame.evaluate(el=>el.isConnected),'drag must keep both icons mounted');
+        await page.mouse.up();
+      }
       const after=await path.getAttribute('points');assert.notEqual(after,before);assert.equal(await map.getAttribute('viewBox'),beforeView);
       const icon=await drawings.nth(1).locator('[data-endpoint="0"]').boundingBox(),expected=await point(330,y+20);
       assert.ok(Math.abs(icon.x+icon.width/2-expected.x)<1&&Math.abs(icon.y+icon.height/2-expected.y)<1);
       await page.locator('#undo').click();await page.locator('#undo').click();assert.equal(await path.getAttribute('points'),before);
       await page.locator('#redo').click();await page.locator('#redo').click();assert.equal(await path.getAttribute('points'),after);
-      await click(330,y+20,{button:'right'});await page.getByRole('menuitem',{name:`Delete ${tool}`,exact:true}).click();
+      if(tool==='invis'){
+        // Moving Shroud past the last pull previews the color of the next one.
+        await page.locator('.pull-card [data-action=up]').click();await move(400,y+60);
+        const preview=await lineColor();
+        assert.notEqual(preview,expectedLine);
+        assert.deepEqual(await colors(),[frameColor,frameColor]);
+        await page.locator('#add-pull').click();
+        assert.equal(await pullColor(),preview);
+        assert.equal(await lineColor(),preview);
+        assert.deepEqual(await colors(),[frameColor,frameColor]);
+        await page.locator('#undo').click();await page.locator('#undo').click();
+        assert.equal(await lineColor(),expectedLine);
+      }
+      await click(330,y+20,{button:'right'});await page.getByRole('menuitem',{name:`Delete ${tool==='invis'?'Shroud':tool}`,exact:true}).click();
       assert.equal(await drawings.count(),1);
     }
     for(const [text,x] of [['First note\n<keep this text>',340],['Second note',560]]){

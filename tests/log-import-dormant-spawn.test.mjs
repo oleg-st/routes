@@ -42,6 +42,7 @@ test('Two emerged flowers retain their separate placements despite missing playe
     {...event,timestamp:1000,sourceResources:resources(4.1),targetResources:resources(140)},
     {fight:1,type:'applydebuff',timestamp:2000,sourceID:1,targetID:2,targetInstance:2,targetResources:resources(509.67)},
     {...event,timestamp:2002,sourceInstance:2,sourceResources:resources(509.67),targetResources:resources(810)},
+    ...[1,2].map(targetInstance=>({fight:1,type:'death',timestamp:4000,targetID:2,targetInstance})),
   ]};
   const options={dungeon,catalog,presets:{},dungeonData:'custom'};
   for(const allowPartial of [false,true]){

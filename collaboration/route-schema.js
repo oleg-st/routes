@@ -52,10 +52,26 @@ export function assertPlayer(value) {
 export const rows = (doc, group) => doc.getMap(group);
 export const order = (doc, group) => doc.getMovableList(`${group}Order`);
 export const deleted = (doc, group) => doc.getMap(`${group}Deleted`);
+// Read the CRDT deletion map once per traversal. Older documents use plain
+// IDs, newer ones can have several independently undoable [id, uuid] tokens.
+function deletedIds(map) {
+  const ids = new Set();
+  for (const [token, active] of map.entries()) {
+    if (active !== true) continue;
+    ids.add(token);
+    if (!token.startsWith('["')) continue;
+    try {
+      const pair = JSON.parse(token);
+      if (pair.length === 2 && typeof pair[0] === 'string') ids.add(pair[0]);
+    } catch { /* A legacy ID can start with [" without being a token. */ }
+  }
+  return ids;
+}
 export function visibleIds(doc, group) {
-  const seen = new Set();
+  const seen = deletedIds(deleted(doc, group)), records = rows(doc, group);
   return order(doc, group).toArray().filter(key => {
-    if (seen.has(key) || isDeleted(deleted(doc, group), key) || !rows(doc, group).get(key)) return false;
+    // Action references have no record in the pulls map and are skipped here.
+    if (typeof key !== 'string' || seen.has(key) || !records.get(key)) return false;
     seen.add(key);
     return true;
   });
@@ -81,22 +97,61 @@ export function targetIndex(current, {beforeId, afterId}) {
   if (after >= 0) return after + 1;
   return current.length;
 }
-export function insertOrdered(doc, group, key, index) {
-  const list = order(doc, group), live = visibleIds(doc, group);
-  const anchor = live[index];
-  list.insert(anchor === undefined ? list.length : list.toArray().indexOf(anchor), key);
+// The pull and action cards share one movable list so dragging one row is one
+// CRDT move. Older clients only understand string IDs and ignore any that do
+// not refer to a pull. Shrouds retain their separate map order and lifetime.
+export function assignShroudEntry(doc, key) {
+  const entryId = uuid();
+  rows(doc, 'drawings').get(key).set('entryId', entryId);
+  return entryId;
 }
-export function moveOrdered(doc, group, key, index) {
-  const list = order(doc, group), all = list.toArray(), from = all.indexOf(key);
-  const live = visibleIds(doc, group).filter(other => other !== key), anchor = live[index];
-  const remaining = all.filter((_, i) => i !== from);
-  const to = anchor === undefined ? remaining.length : remaining.indexOf(anchor);
-  if (from !== to) list.move(from, to);
+export function insertEntry(doc, value, at, afterId) {
+  const list = order(doc, 'pulls'), anchor = afterId ?? visibleIds(doc, 'pulls')[at];
+  const index = anchor === undefined ? list.length : list.toArray().indexOf(anchor) + (afterId === undefined ? 0 : 1);
+  list.insert(index, value);
+}
+export function orderedEntries(doc, pulls = visibleIds(doc, 'pulls'), shrouds = visibleIds(doc, 'drawings')
+  .filter(key => rows(doc, 'drawings').get(key).get('kind') === 'invis')) {
+  const live = new Map(), pending = new Set(shrouds), entries = [];
+  for (const id of pulls) live.set(id, {kind: 'pull', id});
+  for (const id of pending) {
+    const ref = rows(doc, 'drawings').get(id).get('entryId');
+    if (ref !== undefined) live.set(ref, {kind: 'shroud', id});
+  }
+  const removed = deletedIds(deleted(doc, 'warpstones'));
+  for (const [id, {entryId, pair, end}] of rows(doc, 'warpstones').entries()) {
+    if (!removed.has(id)) live.set(entryId, {kind: 'warpstone', id, pair, end});
+  }
+  for (const [raw, ref] of order(doc, 'pulls').toArray().entries()) {
+    const entry = live.get(ref);
+    if (!entry) continue;
+    live.delete(ref);
+    if (entry.kind === 'shroud') pending.delete(entry.id);
+    entries.push({...entry, raw});
+  }
+  // Old snapshots only recorded the drawing. Reading them must be side-effect
+  // free, including when a spectator joins an existing room.
+  return [...pending].map(id => ({kind: 'shroud', id, raw: -1})).concat(entries);
+}
+export function moveEntry(doc, entries, from, to) {
+  if (from === to) return;
+  const list = order(doc, 'pulls');
+  if (entries[from].raw < 0 || entries[to].raw < 0) {
+    // Give legacy rows positions on first drag. If two editors migrate the
+    // same drawing concurrently, its entryId picks one position on every peer.
+    let offset = 0;
+    for (const entry of entries) {
+      if (entry.raw >= 0) {entry.raw += offset; continue;}
+      entry.raw = offset++;
+      list.insert(entry.raw, assignShroudEntry(doc, entry.id));
+    }
+  }
+  list.move(entries[from].raw, entries[to].raw);
 }
 export function pointIds(row) {
-  const points = row.get('points'), tombstones = row.get('pointsDeleted'), seen = new Set();
+  const points = row.get('points'), seen = deletedIds(row.get('pointsDeleted'));
   return row.get('pointOrder').toArray().filter(key => {
-    if (seen.has(key) || isDeleted(tombstones, key) || !points.get(key)) return false;
+    if (seen.has(key) || !points.get(key)) return false;
     seen.add(key);
     return true;
   });

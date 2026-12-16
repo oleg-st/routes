@@ -66,6 +66,235 @@ function failBookmarkSaves(page,count){
     };
   },count);
 }
+async function checkRoomActions(host,guest,viewer){
+  const all=[host,guest,viewer];
+  const shroud='[data-route-action="shroud"]',stone='[data-route-action="warpstone"]';
+  const entrance=end=>'[data-warpstone="1"][data-end="'+end+'"]';
+  const shared=(...labels)=>Promise.all(all.map(p=>p.waitForFunction(([expected,count])=>
+    document.querySelector('#room-status').dataset.sync==='synced'&&
+    document.querySelector('#pull-count').textContent===String(count)&&
+    [...document.querySelectorAll('#pulls .pull-name')].map(e=>e.textContent.trim()).join('|')===expected,
+    [labels.join('|'),labels.filter(name=>name.startsWith('Pull ')).length])));
+  // The guest drew the Shroud before the spectator joined.
+  await shared('Shroud','Pull 1','Pull 2');
+  const selected=()=>Promise.all(all.map(p=>p.locator('.pull-card.selected .pull-name').textContent()));
+  const counts=expected=>Promise.all(all.map(p=>p.waitForFunction(values=>{
+    const cards=[...document.querySelectorAll('.pull-card .pull-mob-count')];
+    return cards.length===values.length&&cards.every((card,i)=>parseInt(card.textContent,10)===values[i]);
+  },expected)));
+  const checkShroudArrow=count=>Promise.all(all.map(async p=>{
+    assert.equal(await p.locator('#drawings [aria-label="Shroud"] .route-arrowhead').count(),count);
+  }));
+  const checkColors=(...nextPulls)=>Promise.all(all.map(async p=>{
+    // Reordering can put a pull under a stationary cursor. Compare resting
+    // backgrounds without the pull's own hover treatment.
+    await p.mouse.move(0,0);
+    const {pulls,cards,paths}=await p.evaluate(()=>{
+      const border=el=>getComputedStyle(el).borderLeftColor;
+      const pulls=[...document.querySelectorAll('#pulls .pull-card')].map(el=>({
+        color:border(el),background:getComputedStyle(el).backgroundColor,
+      }));
+      const cards=[...document.querySelectorAll('#pulls .route-action')].map(el=>({
+        id:el.dataset.id,kind:el.dataset.routeAction,color:border(el),background:getComputedStyle(el).backgroundColor,
+        inactive:el.classList.contains('is-inactive'),
+      }));
+      const paths=[...document.querySelectorAll('.warpstone-route-arrow[data-action-id],#drawings .shroud-path')].map(group=>{
+        const id=group.dataset.actionId??group.closest('[data-drawing]').dataset.drawing;
+        const shaft=group.querySelector('.warpstone-shaft,.annotation-line'),head=group.querySelector('.route-arrowhead');
+        return {id,color:getComputedStyle(shaft).stroke,head:head&&getComputedStyle(head).fill};
+      });
+      return {pulls,cards,paths};
+    });
+    assert.equal(cards.length,nextPulls.length);
+    assert.equal(paths.length,cards.filter(card=>!card.inactive).length);
+    for(const [i,card] of cards.entries()){
+      const path=paths.find(path=>path.id===card.id);
+      if(card.inactive){assert.equal(path,undefined);continue;}
+      const n=nextPulls[i],next=pulls[n-1].color;
+      assert.deepEqual({color:card.color,background:card.background},pulls[n-1]);
+      assert.ok(path,card.kind+' path missing');
+      if(card.kind==='warpstone'||path.head)assert.equal(path.head,next);
+      assert.equal(path.color,next);
+    }
+  }));
+  // Only the guest who adds the route action advances. Both the existing and
+  // newly created next pull must be empty, and a single undo restores the list.
+  await host.locator('.pull-card .pull-name').last().click();
+  await viewer.locator('.pull-card .pull-name').first().click();
+  for(const [index,action] of [[1,'Warpstone 1A'],[0,'Warpstone 1A'],[1,'Shroud']]){
+    await guest.locator('.pull-card .pull-name').nth(index).click();
+    await guest.locator('#markers > g[data-placement]').first().press('Enter');
+    const n=parseInt(await guest.locator('.pull-card.selected .pull-mob-count').innerText(),10);
+    assert.ok(n>0);
+    const before=index?[0,n]:[n,0];
+    await counts(before);
+    if(action==='Shroud'){
+      const map=await guest.locator('#map').boundingBox();
+      await guest.locator('[data-tool=invis]').click();
+      for(const x of [280,600])await guest.mouse.click(map.x+x,map.y+600);
+    }else await guest.locator(entrance(0)+' .warpstone-hit').click();
+    if(index)await shared('Shroud','Pull 1','Pull 2',action,'Pull 3');
+    else await shared('Shroud','Pull 1',action,'Pull 2');
+    if(action==='Shroud')await checkColors(1,3);
+    await counts(index?[0,n,0]:before);
+    assert.deepEqual(await selected(),['Pull 2',index?'Pull 3':'Pull 2','Pull 1']);
+    await guest.locator('#undo').click();
+    await shared('Shroud','Pull 1','Pull 2');
+    if(action==='Shroud')await checkColors(1);
+    await counts(before);
+    const [leader,,spectator]=await selected();
+    assert.deepEqual([leader,spectator],['Pull 2','Pull 1']);
+    await guest.locator('#undo').click();
+    await counts([0,0]);
+  }
+  await guest.locator('.pull-card .pull-name').first().click();
+  // Both editors now use the same pair, entering through opposite ends.
+  await host.locator('#pulls .pull-card').first().click();
+  await host.locator(entrance(0)+' .warpstone-hit').click();
+  await shared('Shroud','Warpstone 1A','Pull 1','Pull 2');
+  await guest.locator('#pulls .pull-card').last().click();
+  await guest.locator(entrance(1)+' .warpstone-hit').click();
+  await shared('Shroud','Warpstone 1A','Pull 1','Warpstone 1B','Pull 2');
+  await checkColors(1,1,2);
+  await checkShroudArrow(1);
+
+  // The spectator's display setting must not affect the shared route or either editor.
+  await viewer.locator('#layers').click();
+  const showArrows=viewer.locator('#layers-panel #show-route-arrows');
+  assert.ok(await showArrows.isChecked());
+  await showArrows.uncheck();
+  await shared('Shroud','Warpstone 1A','Pull 1','Warpstone 1B','Pull 2');
+  for(const p of all){
+    assert.equal(await p.locator('.warpstone-route-arrow').count(),p===viewer?0:2);
+    assert.equal(await p.locator('#drawings .shroud-path').count(),p===viewer?0:1);
+    assert.equal(await p.locator('#drawings [aria-label="Arrow"] .annotation-line').count(),1);
+  }
+  await showArrows.check();await viewer.locator('#layers').click();
+  await shared('Shroud','Warpstone 1A','Pull 1','Warpstone 1B','Pull 2');
+  await checkColors(1,1,2);
+  await checkShroudArrow(1);
+
+  assert.ok(await viewer.locator('[data-tool=invis]').isDisabled());
+  for(const card of await viewer.locator('.route-action').all()){
+    assert.ok(await card.locator('.pull-delete').isDisabled());
+    assert.equal(await card.getAttribute('draggable'),'false');
+  }
+  const frames=viewer.locator('#drawings [aria-label="Shroud"] .annotation-handle circle.relic-frame');
+  const strokes=()=>frames.evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).stroke));
+  const original=await strokes(),white='rgb(255, 255, 255)';
+  assert.equal(original.length,2);
+  assert.ok(original.every(color=>color!==white));
+  await frames.first().hover();
+  assert.deepEqual(await strokes(),[white,white]);
+  await viewer.mouse.move(0,0);
+  assert.deepEqual(await strokes(),original);
+  const rings=viewer.locator('#action-highlight circle');
+  const replay=async(card,count)=>{
+    const check=async()=>assert.deepEqual(await rings.evaluateAll(nodes=>nodes.map(node=>
+      node.classList.contains('action-focus-ring')&&getComputedStyle(node).animationName!=='none')),Array(count).fill(true));
+    await card.hover();await check();
+    for(let i=0;i<2;i++){
+      const previous=await rings.elementHandles();
+      await card.click();await check();
+      for(const ring of previous){
+        assert.equal(await ring.evaluate(node=>node.isConnected),false,'Each click must replace every pulse ring');
+        await ring.dispose();
+      }
+    }
+    assert.ok(await card.locator('.pull-delete').isDisabled());
+    assert.equal(await card.getAttribute('draggable'),'false');
+  };
+  await replay(viewer.locator(shroud),2);
+  assert.equal(await viewer.locator('#drawings .route-highlighted').getAttribute('data-drawing'),
+    await viewer.locator(shroud).getAttribute('data-id'));
+  for(const end of [0,1]){
+    await replay(viewer.locator(stone).nth(end),1);
+    assert.equal(await viewer.locator(entrance(end)+'.route-highlighted').count(),1);
+    assert.equal(await viewer.locator(entrance(end)).getAttribute('aria-disabled'),'true');
+  }
+  await viewer.locator(shroud).press('Alt+ArrowDown');
+  await viewer.locator(entrance(0)).press('Enter');
+  await shared('Shroud','Warpstone 1A','Pull 1','Warpstone 1B','Pull 2');
+
+  // Move another editor's action across a pull, then move the pull itself.
+  await guest.locator(stone).first().dragTo(guest.locator('.pull-card').first());
+  await shared('Shroud','Pull 1','Warpstone 1A','Warpstone 1B','Pull 2');
+  await checkColors(1,2,2);
+  await checkShroudArrow(0);
+  await host.locator('.pull-card').first().press('Alt+ArrowUp');
+  await shared('Pull 1','Shroud','Warpstone 1A','Warpstone 1B','Pull 2');
+  await checkColors(2,2,2);
+  await checkShroudArrow(1);
+
+  // Keep the entrance out of view so a disabled card cannot silently pan to it.
+  const viewerMap=viewer.locator('#map'),bounds=await viewerMap.boundingBox();
+  const hit=await viewer.locator(entrance(0)+' .warpstone-hit').boundingBox();
+  const farSide=hit.x+hit.width/2<bounds.x+bounds.width/2 ? .9 : .1;
+  await viewerMap.dispatchEvent('wheel',{clientX:bounds.x+bounds.width*farSide,clientY:bounds.y+bounds.height/2,deltaY:-1400});
+  const zoomed=await viewerMap.getAttribute('viewBox');
+  const toggleStones=async enabled=>{
+    await host.locator('#warpstones').click();
+    await Promise.all(all.map(p=>p.waitForFunction(value=>
+      document.querySelector('#warpstones').getAttribute('aria-pressed')===String(value),enabled)));
+    await shared('Pull 1','Shroud','Warpstone 1A','Warpstone 1B','Pull 2');
+    await checkColors(2,2,2);
+    for(const p of all){
+      assert.equal(await p.locator(stone+'.is-inactive').count(),enabled?0:2);
+      assert.deepEqual(await p.locator(stone+' .action-status:visible').allTextContents(),enabled?[]:['Disabled','Disabled']);
+      assert.equal(await p.locator(entrance(0)).count(),Number(enabled));
+    }
+  };
+  await toggleStones(false);
+  await checkShroudArrow(0);
+  for(const p of all){
+    const card=p.locator(stone).first(),highlight=p.locator('#action-highlight circle,#map .route-highlighted');
+    assert.equal(await card.getAttribute('draggable'),String(p!==viewer));
+    assert.equal(await card.locator('.pull-delete').isDisabled(),p===viewer);
+    await card.hover();assert.equal(await highlight.count(),0);
+    await card.click();assert.equal(await highlight.count(),0);
+  }
+  assert.equal(await viewerMap.getAttribute('viewBox'),zoomed);
+  // With the entrance disabled, the next pull supplies Shroud's target.
+  await guest.locator('.pull-card .pull-name').last().click();
+  await guest.locator('#markers > g[data-placement]').first().press('Enter');
+  const members=parseInt(await guest.locator('.pull-card.selected .pull-mob-count').innerText(),10);
+  assert.ok(members>0);await counts([0,members]);
+  await checkShroudArrow(1);await checkColors(2,2,2);
+  await guest.locator('#undo').click();await counts([0,0]);await checkShroudArrow(0);
+  // Inactive cards can still be reordered and explicitly removed by editors.
+  await guest.locator(stone).first().press('Alt+ArrowDown');
+  await shared('Pull 1','Shroud','Warpstone 1B','Warpstone 1A','Pull 2');
+  await guest.locator(stone+' .pull-delete').first().click();
+  await shared('Pull 1','Shroud','Warpstone 1A','Pull 2');
+  await guest.locator('#undo').click();
+  await shared('Pull 1','Shroud','Warpstone 1B','Warpstone 1A','Pull 2');
+  await guest.locator('#undo').click();
+  await shared('Pull 1','Shroud','Warpstone 1A','Warpstone 1B','Pull 2');
+  await toggleStones(true);
+  await checkShroudArrow(1);
+  await replay(viewer.locator(stone).first(),1);
+  assert.notEqual(await viewerMap.getAttribute('viewBox'),zoomed);
+  await viewerMap.press('f');
+
+  await host.locator(shroud).dragTo(host.locator('.pull-card').first());
+  await shared('Shroud','Pull 1','Warpstone 1A','Warpstone 1B','Pull 2');
+  await checkColors(1,2,2);
+  await guest.locator(stone+' .pull-delete').first().click();
+  await shared('Shroud','Pull 1','Warpstone 1B','Pull 2');
+  await checkColors(1,2);
+  await host.locator(stone+' .pull-delete').click();
+  await shared('Shroud','Pull 1','Pull 2');
+  await checkColors(1);
+  await host.locator(shroud+' .pull-delete').click();
+  await shared('Pull 1','Pull 2');
+  await checkColors();
+  for(const p of all)assert.equal(await p.locator('#drawings > g').count(),4);
+  await host.locator('#undo').click();
+  await shared('Shroud','Pull 1','Pull 2');
+  await checkColors(1);
+  for(const p of all)assert.equal(await p.locator('#drawings > g').count(),5);
+  console.log('Room actions passed: Shroud, both Warpstone entrances, shared moves, delete/undo and read-only hover.');
+}
 async function checkRoomImports(host,guest,viewer,origin){
   const all=[host,guest,viewer],roomHash=new URL(host.url()).hash;
   const original=await host.locator('#route-name').inputValue(),id=await host.locator('#dungeon').inputValue();
@@ -120,7 +349,8 @@ async function checkRoomImports(host,guest,viewer,origin){
     const fight={id:5,name:'Empyrean Sands',startTime:100,endTime:10000,kill:true,friendlyPlayers:[1],dungeonPulls:[{id:1,startTime:100,endTime:10000}]};
     const resources={x:-12355.929,y:1197.7595,hitPoints:99,maxHitPoints:100};
     const damage={type:'damage',fight:5,timestamp:200,sourceID:1,targetID:2,targetInstance:1,sourceResources:resources,targetResources:resources};
-    const report={fights:[fight],masterData:{actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:173}]},events:{data:[damage],nextPageTimestamp:null}};
+    const death={type:'death',fight:5,timestamp:900,targetID:2,targetInstance:1};
+    const report={fights:[fight],masterData:{actors:[{id:1,type:'Player'},{id:2,type:'NPC',gameID:173}]},events:{data:[damage,death],nextPageTimestamp:null}};
     return r.fulfill({json:{data:{reportData:{report}}}});
   });
   await host.goto(origin+'?code=mock-code&state=test-state');
@@ -170,7 +400,14 @@ try{
   assert.deepEqual((await bookmarks(waiting)).map(r=>r.pulls.length),[2]);
   assert.equal(await waiting.locator('#workspace').isHidden(),true);assert.equal(await waiting.locator('#export').isDisabled(),true);
   await waiting.locator('#room-leave').click();await waiting.locator('#workspace').waitFor();await waiting.context().close();
-  const a=await page();await a.locator('#together').click();await a.locator('#room-name').fill('Leader');await a.locator('#room-class-button').click();await a.locator('[data-class-id="rime"]').click();await a.locator('#room-create').click();await a.locator('#dialog').waitFor({state:'hidden'});const code=await a.locator('#room-code-display').textContent();console.log('Created room',code);
+  const a=await page();
+  if(!realPublic&&!site){
+    // Godfall Quarry has a level with both Ghorn and Greater Warpstones.
+    await a.locator('#dungeon').selectOption('Level.ID.ElfMines');
+    await a.locator('#warpstones').waitFor();
+    await a.locator('#map-loading').waitFor({state:'hidden'});
+  }
+  await a.locator('#together').click();await a.locator('#room-name').fill('Leader');await a.locator('#room-class-button').click();await a.locator('[data-class-id="rime"]').click();await a.locator('#room-create').click();await a.locator('#dialog').waitFor({state:'hidden'});const code=await a.locator('#room-code-display').textContent();console.log('Created room',code);
   async function join(role='player',name='Guest') {const p=await page('#room='+code);await p.locator('#room-name').fill(name);await p.locator('#room-class-button').click();await p.locator('[data-class-id="lisa"]').click();assert.equal(await p.locator('#room-code').inputValue(),code.replaceAll('-',''));await p.locator('#room-role').selectOption(role);await p.locator('#room-join').click();await p.locator('#dialog').waitFor({state:'hidden'});return p;}
   const creatorSession=await a.locator('#room-avatars [data-avatar-session]').getAttribute('data-avatar-session');
   await a.reload();await a.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);
@@ -209,6 +446,7 @@ try{
   await a.waitForFunction(()=>document.querySelectorAll('#drawings > g').length===5);
   const viewer=await join('spectator','Guest');await viewer.waitForFunction(()=>!document.querySelector('#workspace').hidden);
   await viewer.waitForFunction(()=>document.querySelectorAll('#drawings > g').length===5);assert.equal(await viewer.locator('#add-pull').isDisabled(),true);assert.equal(await viewer.locator('#undo').isDisabled(),true);await viewer.keyboard.press('n');assert.equal(await viewer.locator('#pull-count').textContent(),'2');
+  if(!realPublic&&!site)await checkRoomActions(a,b,viewer);
   await a.locator('#room-sessions').evaluate(e=>e.open=true);await a.waitForFunction(()=>document.querySelectorAll('#room-session-list li[data-session]').length===3);
   assert.equal(new Set(await a.locator('#room-session-list [data-session]').evaluateAll(es=>es.map(e=>e.dataset.session))).size,3);
   await a.waitForFunction(()=>document.querySelector('#room-session-list [data-leader=true]')?.textContent.includes('Rime'));
@@ -219,7 +457,13 @@ try{
   assert.equal(await b.locator('#room-session-list [data-session]').first().getAttribute('data-session'),originalSession);
   const remote=a.locator('#remote-cursors [data-cursor-session="'+originalSession+'"]');
   const moveCursor=async(p)=>{const target=await p.locator('#map').evaluate(el=>{const v=el.viewBox.baseVal,point=el.createSVGPoint();point.x=v.x+v.width*.42;point.y=v.y+v.height*.48;const screen=point.matrixTransform(el.getScreenCTM());return {x:point.x,y:point.y,clientX:screen.x,clientY:screen.y};});await p.mouse.move(target.clientX,target.clientY);return target;};
-  await a.locator('#room-sessions').evaluate(e=>e.open=false);const target=await moveCursor(b);await remote.waitFor();
+  await a.locator('#room-sessions').evaluate(e=>e.open=false);const target=await moveCursor(b);
+  // The earlier Warpstone interactions can leave the same cursor visible.
+  // Wait for this move to arrive over WebRTC before inspecting its position.
+  await a.waitForFunction(({session,x})=>{
+    const cursor=document.querySelector('#remote-cursors [data-cursor-session="'+session+'"]');
+    return cursor&&Math.abs(Number(cursor.dataset.mapX)-x)<1;
+  },{session:originalSession,x:target.x});
   const portrait=JSON.parse(fs.readFileSync('data/heroes.json','utf8')).find(hero=>hero.id==='warmaster').images[0].path;
   assert.ok(Math.abs(Number(await remote.getAttribute('data-map-x'))-target.x)<1);assert.equal(await remote.locator('text').textContent(),'Cursor player');assert.equal(await remote.locator('path').getAttribute('fill'),'#B46831');assert.equal(await remote.locator('image').getAttribute('href'),portrait);await remote.locator('image').evaluate(el=>new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=reject;image.src=el.getAttribute('href');}));await a.screenshot({path:'tmp/route-together-cursor.png'});await remote.screenshot({path:'tmp/route-together-cursor-detail.png'});
   await viewer.locator('#remote-cursors [data-cursor-session="'+originalSession+'"] ').waitFor();
