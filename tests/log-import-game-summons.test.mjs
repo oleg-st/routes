@@ -115,6 +115,31 @@ test('Overlapping death waves reject incomplete, excessive and impossible per-pa
   assert.deepEqual(classifyGameSummons(stale),[]);
 });
 
+test('A late third Shardling needs two nearby siblings that follow it away from map spawns',()=>{
+  const corpse={...parent,gameID:160,positions:[{x:0,y:0,t:10000}],deaths:[{timestamp:10000}]};
+  const makeChild=(instance,t,x)=>{
+    const firstPosition={x,y:0,t,hp:100,maxHP:100,eventType:'cast',side:'source'};
+    return {...child,key:`2:${instance}`,instance,gameID:161,firstTime:t,firstPosition,nearest:[{distance:14000}],
+      positions:[firstPosition,{...firstPosition,x:3200,t:16000}]};
+  };
+  const a=makeChild(1,10700,-250),b=makeChild(2,10800,-150),late=makeChild(3,14100,3300);
+  const check=(...rows)=>classifyGameSummons({fightID:5,actors:[],rows:[corpse,...rows],events:[]}).map(s=>s.key);
+  assert.deepEqual(check(a,b,late),['2:1','2:2','2:3']);
+  assert.deepEqual(check(a,late),[]);
+  assert.deepEqual(check(a,{...b,positions:[b.firstPosition]},late),[]);
+  assert.deepEqual(check(a,b,late,makeChild(4,14200,3200)),[]);
+  assert.deepEqual(check(a,b,makeChild(4,10900,100),late),['2:1','2:2','2:4']);
+  const second={...corpse,key:'1:2',instance:2,positions:[{x:1000,y:0,t:10000}]};
+  assert.deepEqual(check(a,b,second,makeChild(4,10700,900),makeChild(5,10800,1100),late),[],
+    'one delayed child cannot complete two waves');
+  for(const changed of [{...late,nearest:[{distance:0}]},{...late,nearest:[]},makeChild(3,16000,3300),
+    makeChild(3,12000,3300),{...late,actorID:3},{...late,gameID:89},
+    ...[{hp:90},{maxHP:200,hp:200},{passive:true},{side:'target'},{eventType:'damage'}]
+      .map(change=>({...late,firstPosition:{...late.firstPosition,...change}}))]){
+    assert.deepEqual(check(a,b,changed),[]);
+  }
+});
+
 const shatterRun='private/logs/route-import-Hmd6QrcxDn8YWkGq-2.json';
 test('Peak replay identifies twelve spawned Shardlings and retains all thirteen Zealots',
   {skip:!fs.existsSync(shatterRun)},()=>{

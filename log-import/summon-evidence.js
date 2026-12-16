@@ -15,9 +15,16 @@ function mirrorImageFromCast(cast,rows,events){
   if(!before||before.passive||cast.timestamp-before.t>mirrorWindowMs||!(before.hp>0&&before.hp<before.maxHP))return;
   const matches=instances.filter(r=>{
     const p=r.firstPosition;
+    if(r.actorID===cast.sourceID&&r.instance===cast.sourceInstance)return false;
     if(r.instance===cast.targetInstance||!(r.instance>0)||r.firstTime<cast.timestamp||r.firstTime-cast.timestamp>mirrorWindowMs||
-      p?.eventType!=='damage'||p.side!=='target'||p.t!==r.firstTime||p.passive||
+      !p||p.t!==r.firstTime||p.passive||
       p.x!==before.x||p.y!==before.y||p.maxHP!==before.maxHP)return false;
+    // A copy can cast before taking damage. Its HP still matches the original
+    // at copy time, even if the original has since taken another hit.
+    if(p.eventType==='cast'&&p.side==='source')return p.hp===before.hp&&events.some(e=>
+      e.timestamp===p.t&&e.type==='cast'&&!e.fake&&!e.positionOnly&&
+      e.sourceID===r.actorID&&e.sourceInstance===r.instance&&e.sourceResources?.hitPoints===p.hp);
+    if(p.eventType!=='damage'||p.side!=='target')return false;
     // The damage sample already includes the first hit. Never guess its amount
     // when replaying an older export that didn't record damage.
     const hit=events.find(e=>e.timestamp===p.t&&e.type==='damage'&&!e.fake&&!e.positionOnly&&

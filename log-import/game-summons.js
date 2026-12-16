@@ -54,7 +54,7 @@ export function classifyGameSummons({fightID,actors,rows,events,rules=gameSummon
     const trigger=possible.toSorted((a,b)=>b.time-a.time)[0];
     if(!waves.has(trigger))waves.set(trigger,[]);waves.get(trigger).push(row);
   }
-  return [...classifyFixedDeathWaves(fixedDeathCandidates),...[...waves].flatMap(([t,members])=>{
+  return [...classifyFixedDeathWaves(fixedDeathCandidates,rows),...[...waves].flatMap(([t,members])=>{
     if(t.rule.trigger==='death'&&(members.length<t.rule.minCount||members.length>t.rule.maxCount))return [];
     return members.map(row=>({key:row.key,classification:'probable-summon',exclude:true,
       basis:`game-data-${t.rule.trigger}-spawn`,rule:t.rule.id,sourceID:t.sourceID,sourceKey:t.sourceKey,
@@ -62,11 +62,38 @@ export function classifyGameSummons({fightID,actors,rows,events,rules=gameSummon
   })];
 }
 
-function classifyFixedDeathWaves(candidates){
+// One Shardling can chase a player before its first recorded attack. Require
+// both prompt siblings to follow it to that point, far from ordinary spawns.
+function delayedShardling(row,trigger,siblings){
+  const {rule,time,position}=trigger,p=row.firstPosition,delay=row.firstTime-time;
+  const maxDelayMs=5000,maxSpeed=1000,followWindowMs=3000,minSpawnDistance=6000;
+  if(!rule.childGameIDs.includes(row.gameID)||!(delay>rule.windowMs&&delay<=maxDelayMs)||
+    !(row.nearest?.[0]?.distance>=minSpawnDistance)||!p||p.t!==row.firstTime||p.passive||
+    p.eventType!=='cast'||p.side!=='source'||!(p.hp>0&&p.hp===p.maxHP))return false;
+  const reach=rule.maxDistance+maxSpeed*delay/1000;
+  if(!(Math.hypot(p.x-position.x,p.y-position.y)<=reach))return false;
+  return siblings.every(s=>s.actorID===row.actorID&&s.positions?.some(q=>
+    !q.passive&&q.hp>0&&q.maxHP===p.maxHP&&q.t>=p.t&&q.t-p.t<=followWindowMs&&
+    Math.hypot(q.x-p.x,q.y-p.y)<=rule.maxDistance));
+}
+
+function classifyFixedDeathWaves(candidates,rows){
+  if(!candidates.size)return [];
   const byTrigger=new Map();
   for(const [row,triggers]of candidates)for(const t of triggers){
     if(!byTrigger.has(t))byTrigger.set(t,[]);
     byTrigger.get(t).push(row);
+  }
+  // Add every plausible late child before solving. Extra candidates and
+  // competing deaths must still satisfy the joint count and assignment.
+  const unassigned=rows.filter(r=>!candidates.has(r));
+  for(const [t,siblings]of byTrigger){
+    if(t.rule.id!=='golem-shatter'||siblings.length!==t.rule.minCount-1||siblings.some(r=>candidates.get(r).length!==1))continue;
+    for(const row of unassigned.filter(r=>delayedShardling(r,t,siblings))){
+      if(!candidates.has(row))candidates.set(row,[]);
+      candidates.get(row).push(t);
+      siblings.push(row);
+    }
   }
   const visited=new Set(),result=[];
   for(const start of candidates.keys()){

@@ -54,6 +54,43 @@ test('Mirror Image without a buff needs a unique new instance matching the cast 
   assert.deepEqual(check([{...hit,timestamp:9000},...events]),[]);
 });
 
+test('Mirror Image can first appear casting with the same wounded HP as the original at copy time',()=>{
+  const resources={x:10,y:20,hitPoints:70,maxHitPoints:100};
+  const original={fight:5,type:'damage',timestamp:9800,targetID:2,targetInstance:7,targetResources:resources};
+  const cast={fight:5,type:'cast',abilityGameID:2391,timestamp:10000,sourceID:2,sourceInstance:6,targetID:2,targetInstance:7};
+  const laterHit={...original,timestamp:10067,targetResources:{...resources,hitPoints:65}};
+  const copy={fight:5,type:'cast',abilityGameID:722,timestamp:10133,sourceID:2,sourceInstance:8,sourceResources:resources};
+  const check=(...samples)=>{
+    const events=[original,cast,laterHit,...samples];
+    return run(events,analyzeRouteEvents({actors,events},{enemies:[]},new Map()).npcRows);
+  };
+  assert.deepEqual(check(copy).map(r=>[r.key,r.originalKey,r.basis]),[['2:8','2:7','mirror-image-cast']]);
+  // The caster itself can have the same actor ID and appear in the same spot.
+  assert.deepEqual(check({...copy,sourceInstance:cast.sourceInstance,timestamp:cast.timestamp}),[]);
+  for(const change of [{fake:true},{positionOnly:true},{sourceInstance:undefined},{timestamp:11001},
+    {sourceResources:{...resources,hitPoints:65}},{sourceResources:{...resources,x:11}},
+    {sourceResources:{...resources,maxHitPoints:101}}])assert.deepEqual(check({...copy,...change}),[]);
+  assert.deepEqual(check(copy,{...copy,sourceInstance:9}),[]);
+  assert.deepEqual(check(copy,{...original,timestamp:10134,targetInstance:9,amount:5,targetResources:laterHit.targetResources}),[]);
+});
+
+const wyrmheartRun='private/logs/route-import-bjdC1VvYcTBxp8Kg-20.json';
+test('Wyrmheart fight 20 keeps seven map elementals and six map Shardlings without recovery',
+  {skip:!fs.existsSync(wyrmheartRun)},async()=>{
+  const {log,matching}=JSON.parse(fs.readFileSync(wyrmheartRun));
+  const catalog=new Map(matching.catalog.map(e=>[e.id,e]));
+  const types=new Map(matching.dungeon.enemies.map(p=>[p.placementId,catalog.get(p.id).gameId]));
+  const result=await matchLiveLog(log,{...matching,catalog});
+  assert.equal(result.assumption,null);
+  assert.equal(result.partial,undefined);
+  assert.ok(result.variants.length);
+  for(const variant of result.variants){
+    const pulls=variant.pulls.map(p=>p.groups.flatMap(id=>result.groups[id].enemies.map(e=>types.get(e))));
+    assert.deepEqual(pulls.map(ids=>ids.filter(id=>id===160).length),[4,2,1,0]);
+    assert.deepEqual(pulls.map(ids=>ids.filter(id=>id===161).length),[4,0,2,0]);
+  }
+});
+
 const groveRun='private/logs/route-import-bjdC1VvYcTBxp8Kg-40.json';
 test('Everdawn Grove fight 40 imports five Mangy Brutes in pull two without recovery',
   {skip:!fs.existsSync(groveRun)},async()=>{
