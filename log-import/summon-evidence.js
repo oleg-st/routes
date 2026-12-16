@@ -2,6 +2,31 @@ import {matchingConfig} from './matching-config.js';
 import {repeatedSummonPatterns} from './summon-patterns.js';
 import {classifyGameSummons} from './game-summons.js';
 import {mirrorImageEffectID} from '../data/game-summon-rules.js';
+
+const mirrorImageCastID=2391,mirrorWindowMs=1000;
+// Some logs omit the copy buff. The cast targets the original, so require a
+// distinct, newly observed instance that inherited its position and wounded HP.
+function mirrorImageFromCast(cast,rows,events){
+  if(!Number.isInteger(cast.targetInstance)||cast.targetInstance<1)return;
+  const instances=rows.filter(r=>r.actorID===cast.targetID);
+  const original=instances.find(r=>r.instance===cast.targetInstance);
+  if(!original||original.deaths?.some(d=>d.timestamp<=cast.timestamp))return;
+  const before=original.positions?.findLast(p=>p.t<=cast.timestamp);
+  if(!before||before.passive||cast.timestamp-before.t>mirrorWindowMs||!(before.hp>0&&before.hp<before.maxHP))return;
+  const matches=instances.filter(r=>{
+    const p=r.firstPosition;
+    if(r.instance===cast.targetInstance||!(r.instance>0)||r.firstTime<cast.timestamp||r.firstTime-cast.timestamp>mirrorWindowMs||
+      p?.eventType!=='damage'||p.side!=='target'||p.t!==r.firstTime||p.passive||
+      p.x!==before.x||p.y!==before.y||p.maxHP!==before.maxHP)return false;
+    // The damage sample already includes the first hit. Never guess its amount
+    // when replaying an older export that didn't record damage.
+    const hit=events.find(e=>e.timestamp===p.t&&e.type==='damage'&&!e.fake&&!e.positionOnly&&
+      e.targetID===r.actorID&&e.targetInstance===r.instance&&e.targetResources?.hitPoints===p.hp);
+    return hit?.amount>0&&p.hp>0&&p.hp+hit.amount===before.hp;
+  });
+  if(matches.length===1)return matches[0];
+}
+
 // Direct Fellowship Logs identity and known mechanics take precedence over
 // the generic proximity and repeated-wave fallbacks below.
 export const verifiedSummonRules=Object.freeze([
@@ -19,11 +44,20 @@ export function classifySummons({fightID,actors,rows,events,rules=verifiedSummon
   const scoped=events.filter(e=>e.fight===fightID);
   // A copy can share both an NPC type and the original's exact coordinates.
   // The copy effect is instance-specific even in position-only buff samples.
-  const copies=new Map();
+  const copies=new Map(),mirrorCasts=[];
   for(const e of scoped){
+    if(e.type==='cast'&&e.abilityGameID===mirrorImageCastID&&!e.fake&&!e.positionOnly&&
+      actorByID.get(e.sourceID)?.type==='NPC'&&actorByID.get(e.targetID)?.type==='NPC')mirrorCasts.push(e);
     if(e.type!=='applybuff'||e.fake||e.abilityGameID!==mirrorImageEffectID||
       !Number.isInteger(e.targetInstance)||e.targetInstance<1||actorByID.get(e.targetID)?.type!=='NPC')continue;
     copies.set(`${e.targetID}:${e.targetInstance}`,e);
+  }
+  const inferredCopies=new Map();
+  for(const cast of mirrorCasts){
+    // A cast with an identified copy must never remove a second instance.
+    if([...copies.values()].some(e=>e.targetID===cast.targetID&&Math.abs(e.timestamp-cast.timestamp)<=mirrorWindowMs))continue;
+    const image=mirrorImageFromCast(cast,rows,scoped);
+    if(image)inferredCopies.set(image.key,cast);
   }
   for(const row of rows){
     const direct=scoped.find(e=>e.type==='summon'&&e.targetID===row.actorID&&
@@ -39,6 +73,12 @@ export function classifySummons({fightID,actors,rows,events,rules=verifiedSummon
     }
     // An exact static anchor is counterevidence to excluding a late-pulled pack.
     if(row.nearest?.[0]?.distance<2)continue;
+    const mirror=inferredCopies.get(row.key);
+    if(mirror){
+      result.set(row.key,{key:row.key,classification:'probable-summon',exclude:true,basis:'mirror-image-cast',
+        sourceID:mirror.sourceID,originalKey:`${mirror.targetID}:${mirror.targetInstance}`,time:mirror.timestamp,delayMs:row.firstTime-mirror.timestamp});
+      continue;
+    }
     for(const rule of rules){
       if(!rule.childGameIDs.includes(row.gameID))continue;
       if(rule.minSpawnDistance&&!(row.nearest?.[0]?.distance>=rule.minSpawnDistance))continue;

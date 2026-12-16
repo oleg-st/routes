@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {classifySummons,suspectLateEncounterNPCs,bossProximityAdds} from '../log-import/summon-evidence.js';
 import {compactRouteEvent} from '../log-import/live-api.js';
+import {analyzeRouteEvents} from '../log-import/live-analysis.js';
+import {matchLiveLog} from '../log-import/live-matcher.js';
 import {mirrorImageEffectID} from '../data/game-summon-rules.js';
 const actors=[{id:1,gameID:133,type:'NPC'},{id:2,gameID:134,type:'NPC'}];
 const row={key:'2:7',actorID:2,instance:7,gameID:134,firstTime:20000,nearest:[]};
@@ -20,6 +23,53 @@ test('Mirror Image requires the copy buff on the exact instance even at an ordin
   }
   assert.deepEqual(run([event],rows,[actors[0],{...actors[1],type:'Player'}]),[]);
 });
+
+test('Mirror Image without a buff needs a unique new instance matching the cast target before its first hit',()=>{
+  const hit={fight:5,type:'damage',timestamp:10133,targetID:2,targetInstance:8,amount:7,
+    targetResources:{x:10,y:20,hitPoints:63,maxHitPoints:100}};
+  const original={...hit,timestamp:9967,targetInstance:7,targetResources:{...hit.targetResources,hitPoints:70}};
+  const cast={fight:5,type:'cast',abilityGameID:2391,timestamp:10000,sourceID:1,sourceInstance:3,targetID:2,targetInstance:7};
+  const check=(events,spawn=false)=>{
+    const {npcRows}=analyzeRouteEvents({actors,events},{enemies:[]},new Map());
+    if(spawn)npcRows.find(r=>r.instance===8).nearest=[{distance:0}];
+    return run(events,npcRows);
+  };
+  const events=[original,cast,hit];
+  assert.deepEqual(check(events).map(r=>[r.key,r.basis]),[['2:8','mirror-image-cast']]);
+  const buff={...cast,type:'applybuff',abilityGameID:mirrorImageEffectID,targetInstance:8,positionOnly:true};
+  assert.deepEqual(check([...events,buff]).map(r=>[r.key,r.basis]),[['2:8','mirror-image-effect']]);
+  assert.deepEqual(check([...events,{...hit,targetInstance:9,amount:8},{...buff,targetInstance:9}])
+    .map(r=>[r.key,r.basis]),[['2:9','mirror-image-effect']]);
+  assert.deepEqual(check(events,true),[]);
+  assert.deepEqual(check([...events,{...hit,targetInstance:9}]),[]);
+  for(const change of [{fake:true},{type:'begincast'},{positionOnly:true},{fight:4},{targetInstance:undefined},{targetInstance:6}]){
+    assert.deepEqual(check([original,{...cast,...change},hit]),[]);
+  }
+  for(const change of [{timestamp:9990},{timestamp:15000},{amount:8},{amount:undefined},{fake:true},
+    {targetResources:{...hit.targetResources,x:11}},{targetResources:{...hit.targetResources,maxHitPoints:200}}]){
+    assert.deepEqual(check([original,cast,{...hit,...change}]),[]);
+  }
+  assert.deepEqual(check([{...original,timestamp:1000},cast,hit]),[]);
+  assert.deepEqual(check([{...original,targetResources:{...original.targetResources,hitPoints:100}},cast,{...hit,amount:37}]),[]);
+  assert.deepEqual(check([{...hit,timestamp:9000},...events]),[]);
+});
+
+const groveRun='private/logs/route-import-bjdC1VvYcTBxp8Kg-40.json';
+test('Everdawn Grove fight 40 imports five Mangy Brutes in pull two without recovery',
+  {skip:!fs.existsSync(groveRun)},async()=>{
+  const {log,matching}=JSON.parse(fs.readFileSync(groveRun));
+  const catalog=new Map(matching.catalog.map(e=>[e.id,e]));
+  const result=await matchLiveLog(log,{...matching,catalog});
+  assert.equal(result.assumption,null);
+  assert.equal(result.partial,undefined);
+  assert.ok(result.variants.length);
+  const brutes=new Set(matching.dungeon.enemies.filter(e=>catalog.get(e.id).gameId===137).map(e=>e.placementId));
+  for(const variant of result.variants){
+    const groups=variant.pulls[1].groups.map(id=>result.groups[id]);
+    assert.deepEqual(groups.flatMap(g=>g.enemies.filter(id=>brutes.has(id)).map(()=>g.label)).sort(),['G28','G28','G28','G3','G3']);
+  }
+});
+
 test('Direct summon identity takes precedence over a boss heuristic',()=>assert.equal(run([{fight:5,type:'summon',timestamp:19900,sourceID:1,targetID:2,targetInstance:7}])[0].basis,'fl-summon-event'));
 test('Brogg Raiders cast classifies new Mancatchers, not every late mob',()=>{
  const e={fight:5,type:'cast',timestamp:19000,sourceID:1,abilityGameID:631};
