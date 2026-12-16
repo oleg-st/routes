@@ -68,7 +68,7 @@ try{
   await page.locator('#storage-status[data-state=saved]').waitFor({state:'attached'});
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#difficulty').inputValue(),'');assert.ok(await page.locator('#route-health').isHidden());
   await page.locator('#difficulty').selectOption(String(choice.value));
-  await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');await page.locator('#route-save-confirm').click();
+  await page.locator('#dungeon').selectOption('Level.ID.TreeVillage');
   await page.waitForFunction(()=>document.querySelector('#map-image').getAttribute('href')?.includes('treevillage'));
   const stones=page.locator('#warpstones'),beguiler=page.locator('#illusions');
   assert.equal(await page.locator('#difficulty').inputValue(),'');
@@ -126,8 +126,10 @@ try{
   await page.locator('#difficulty').selectOption('35');await checkTrip(true);
   await page.locator('#difficulty').selectOption('39');await checkTrip(false);
   await page.locator('#difficulty').selectOption('27');
-  await page.locator('#dungeon').selectOption('Level.ID.ElfMines');await page.locator('#route-save-discard').click();
+  await page.locator('#dungeon').selectOption('Level.ID.ElfMines');
   await page.waitForFunction(value=>document.querySelector('#difficulty').value===value,String(choice.value));
+  assert.ok(await page.locator('#save-route').isEnabled(),'Returning to a dungeon restores the unsaved difficulty');
+  assert.ok(await page.locator('#delete-route').isHidden(),'Switching dungeons leaves the draft out of the library');
   await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});assert.equal(await page.locator('#difficulty').inputValue(),String(choice.value));assert.ok(await page.locator('#show-hp').isChecked());
   await page.locator('#dungeon').selectOption('Level.ID.DesertDunes');
   await page.locator(`#markers > g[data-placement="${chickenTarget.placementId}"]`).waitFor({state:'attached'});
@@ -203,7 +205,7 @@ try{
   assert.ok(await page.locator('#pull-tooltip .tip-score .health-value').count()>0);
   assert.equal(await page.locator('#pull-tooltip li .health-value').count(),0);
   await page.mouse.move(0,0);
-  await page.locator('#dungeon').selectOption('Level.ID.SandTomb');await page.locator('#route-save-discard').click();
+  await page.locator('#dungeon').selectOption('Level.ID.SandTomb');
   await page.waitForFunction(()=>document.querySelector('#difficulty option:nth-child(2)')?.textContent==='Normal');
   assert.deepEqual(await page.locator('#difficulty option').allTextContents(),['Not selected','Normal','Hard','Nightmare']);
   await page.locator('#difficulty').selectOption({label:'Nightmare'});

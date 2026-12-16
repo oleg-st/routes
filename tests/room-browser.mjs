@@ -399,7 +399,26 @@ try{
   await waiting.locator('#room-waiting').waitFor();
   assert.deepEqual((await bookmarks(waiting)).map(r=>r.pulls.length),[2]);
   assert.equal(await waiting.locator('#workspace').isHidden(),true);assert.equal(await waiting.locator('#export').isDisabled(),true);
-  await waiting.locator('#room-leave').click();await waiting.locator('#workspace').waitFor();await waiting.context().close();
+  await waiting.locator('#room-leave').click();await waiting.locator('#workspace').waitFor();
+  if(!realPublic){
+    // Sharing a different map must neither publish nor overwrite an unrelated solo draft.
+    const soloMap=await waiting.locator('#dungeon').inputValue();
+    await waiting.locator('#route-name').fill('Solo draft');await waiting.locator('#route-name').blur();
+    await waiting.locator('#dungeon').selectOption('Level.ID.TreeVillage');
+    await waiting.waitForFunction(()=>document.querySelector('#route-name').value!=='Solo draft');
+    await waiting.locator('#together').click();await waiting.locator('#room-create').click();
+    await waiting.locator('#dialog').waitFor({state:'hidden'});
+    const sharedName=await waiting.locator('#route-name').inputValue();
+    await waiting.locator('#dungeon').selectOption(soloMap);
+    await waiting.waitForFunction(name=>document.querySelector('#route-name').value!==name,sharedName);
+    assert.notEqual(await waiting.locator('#route-name').inputValue(),'Solo draft');
+    await waiting.locator('#room-leave').click();await saveChoice(waiting,'cancel');
+    assert.ok(await waiting.locator('#room-bar').isVisible());
+    await waiting.locator('#room-leave').click();await saveChoice(waiting,'confirm');
+    await waiting.locator('#room-bar').waitFor({state:'hidden'});
+    assert.deepEqual((await bookmarks(waiting)).map(r=>r.name),['Solo draft']);
+  }
+  await waiting.context().close();
   const a=await page();
   if(!realPublic&&!site){
     // Godfall Quarry has a level with both Ghorn and Greater Warpstones.
@@ -485,19 +504,32 @@ try{
   await new Promise(resolve=>setTimeout(resolve,3200));assert.equal(await remote.count(),1);assert.ok(Math.abs(Number(await remote.getAttribute('data-map-x'))-target.x)<1);
   await b.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   // The creator can switch everyone to another dungeon and restore its previous room route.
-  const previousDungeon=await a.locator('#dungeon').inputValue(),nextDungeon=await a.locator('#dungeon option').evaluateAll((options,current)=>options.find(o=>o.value!==current).value,previousDungeon);
+  const previousDungeon=await a.locator('#dungeon').inputValue(),otherDungeon='Level.ID.TreeVillage',nextDungeon='Level.ID.SandTomb';
   const firstName=await a.locator('#route-name').inputValue();
   const switched=(id,count)=>Promise.all([a,b,viewer].map(p=>p.waitForFunction(([id,count])=>
     document.querySelector('#dungeon').value===id&&document.querySelector('#pull-count').textContent===String(count)&&
     document.querySelector('#room-status').dataset.sync==='synced',[id,count])));
   assert.equal(await a.locator('#dungeon').isDisabled(),false);assert.equal(await b.locator('#dungeon').isDisabled(),true);assert.equal(await viewer.locator('#dungeon').isDisabled(),true);
-  await a.locator('#dungeon').selectOption(nextDungeon);await saveChoice(a,'cancel');
+  const browse=async(id,count)=>{
+    await a.locator('#dungeon').selectOption(id);
+    await switched(id,count);
+    for(const p of [a,b,viewer])assert.ok(await p.locator('#route-save-dialog').isHidden());
+  };
+  await browse(otherDungeon,1);
+  await b.locator('#add-pull').click();await switched(otherDungeon,2);
+  await browse(previousDungeon,2);
+  assert.equal(await a.locator('#drawings > g').count(),5);
+  // An explicit import still offers to save the previous route, even across dungeons.
+  const targetDungeon=JSON.parse(fs.readFileSync('data/dungeons.json')).find(d=>d.id===nextDungeon);
+  const imported=await encodeRoute(newRoute(targetDungeon,buildId,'Second room route'),targetDungeon);
+  await a.locator('#import').click();await a.locator('#import-route-text').fill(imported);
+  await a.locator('#import-route-button').click();await saveChoice(a,'cancel');
   await switched(previousDungeon,2);assert.equal(await a.locator('#drawings > g').count(),5);
   for(const p of [a,b,viewer]){
     assert.ok(await p.locator('#route-save-dialog').isHidden());
     assert.deepEqual(await bookmarks(p),[]);
   }
-  await a.locator('#dungeon').selectOption(nextDungeon);await saveChoice(a,'confirm');
+  await a.locator('#import-route-button').click();await saveChoice(a,'confirm');
   await switched(nextDungeon,1);
   assert.equal(await remote.count(),0);assert.equal(await b.locator('#room-code-display').textContent(),code);assert.equal(await b.locator('#room-session-list [data-session]').first().getAttribute('data-session'),originalSession);assert.equal(await viewer.locator('#add-pull').isDisabled(),true);
   // Both participants keep syncing the new route while deciding about their local copies.
@@ -512,7 +544,8 @@ try{
   await a.locator('#add-pull').click();await switched(nextDungeon,2);
   await saveChoice(b,'confirm');
   const secondName=await a.locator('#route-name').inputValue();
-  await a.locator('#dungeon').selectOption(previousDungeon);await saveChoice(a,'discard');
+  await a.locator('#library').click();
+  await a.locator('.library-item').filter({hasText:firstName}).locator('[data-load]').click();await saveChoice(a,'discard');
   await switched(previousDungeon,2);
   await saveChoice(b,'discard');
   // The spectator still has the first prompt. Each decision belongs to its own route.
@@ -522,17 +555,21 @@ try{
   await saveChoice(viewer,'confirm');
   assert.equal(await b.locator('#drawings > g').count(),5);
   assert.equal(await b.locator('#ghorn').getAttribute('aria-pressed'),'true');
-  // A clean route does not prompt its owners. The viewer declined the first copy.
-  // The host discarded the second route, so the dungeon now starts empty.
-  await a.locator('#dungeon').selectOption(nextDungeon);await switched(nextDungeon,1);
-  assert.ok(await b.locator('#route-save-dialog').isHidden());
-  await saveChoice(viewer,'discard');
-  await a.locator('#dungeon').selectOption(previousDungeon);await switched(previousDungeon,2);
+  // An explicitly discarded route stays discarded. The other map still has its draft.
+  await browse(nextDungeon,1);
+  assert.notEqual(await a.locator('#route-name').inputValue(),secondName);
+  await browse(previousDungeon,2);
+  await b.locator('#route-name').fill('Unpublished edit');await b.locator('#route-name').blur();
+  await a.waitForFunction(()=>document.querySelector('#route-name').value==='Unpublished edit');
+  await browse(otherDungeon,2);await browse(previousDungeon,2);
   for(const p of [a,b,viewer]){
-    assert.ok(await p.locator('#route-save-dialog').isHidden());
-    assert.deepEqual((await bookmarks(p)).map(r=>[r.dungeonId,r.pulls.length]),[[p===viewer?nextDungeon:previousDungeon,2]]);
+    assert.equal(await p.locator('#route-name').inputValue(),'Unpublished edit');
+    assert.deepEqual((await bookmarks(p)).map(r=>[r.name,r.pulls.length]),[[p===viewer?secondName:firstName,2]]);
   }
-  console.log('Room save choices passed: cancel, independent copies, uninterrupted sync and discarded draft.');
+  assert.ok(await a.locator('#save-route').isEnabled());
+  await a.locator('#route-name').fill(firstName);await a.locator('#route-name').blur();
+  await b.waitForFunction(name=>document.querySelector('#route-name').value===name,firstName);
+  console.log('Room save choices passed: silent dungeon drafts, cancel, independent copies, uninterrupted sync and discarded draft.');
   if(!realPublic)await checkRoomImports(a,b,viewer,origin);
   await a.reload();await a.waitForFunction(()=>!document.querySelector('#room-bar').hidden&&!document.querySelector('#workspace').hidden);await a.waitForFunction(()=>document.querySelector('#room-session-list [data-leader=true]')?.textContent.includes('(you)'));
   // Persisting and reconnecting keeps lineage and role without sharing IndexedDB across contexts.

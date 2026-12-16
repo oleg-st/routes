@@ -146,17 +146,40 @@ try{
     await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
     await openRoute('Keep this');await restored();
     await page.locator('#add-pull').click();
-    await dungeon.selectOption('Level.ID.ElfMines');await prompt.waitFor();
+    await page.locator('#new-route').click();await prompt.waitFor();
     await page.keyboard.press('n'); // Editor shortcuts must not change the route behind a modal.
     await page.keyboard.press('Escape');
     await prompt.waitFor({state:'hidden'});
     await page.waitForFunction(id=>document.querySelector('#dungeon').value===id,original);
     assert.equal(await page.locator('#pull-count').textContent(),'3');
-    await dungeon.selectOption('Level.ID.ElfMines');await page.locator('#route-save-discard').click();
+    await dungeon.selectOption('Level.ID.ElfMines');
     await page.waitForFunction(()=>document.querySelector('#route-name').value!=='Keep this');
-    await name.fill('Temporary draft');await name.blur();
-    await dungeon.selectOption(original);await page.locator('#route-save-discard').click();
-    await restored();
+    assert.ok(await prompt.isHidden());
+    await name.fill('Temporary draft');await page.locator('#add-pull').click();
+    await dungeon.selectOption(original);
+    await page.waitForFunction(()=>document.querySelector('#route-name').value==='Keep this');
+    assert.equal(await page.locator('#pull-count').textContent(),'3');
+    assert.ok(await save.isEnabled());assert.ok(await prompt.isHidden());
+    await page.reload();await page.locator('#map-loading').waitFor({state:'hidden'});
+    await dungeon.selectOption('Level.ID.ElfMines');
+    await page.waitForFunction(()=>document.querySelector('#route-name').value==='Temporary draft');
+    assert.equal(await page.locator('#pull-count').textContent(),'2');
+    assert.ok(await save.isEnabled());assert.ok(await remove.isHidden());
+    // Opening a different route here would overwrite the draft left on the first map.
+    await openRoute('Route 1');await prompt.waitFor();
+    assert.match(await page.locator('#route-save-title').textContent(),/Keep this/);
+    await page.locator('#route-save-cancel').click();await page.locator('#close-dialog').click();
+    assert.equal(await name.inputValue(),'Temporary draft');
+    await dungeon.selectOption(original);
+    await page.waitForFunction(()=>document.querySelector('#route-name').value==='Keep this');
+    assert.equal(await page.locator('#pull-count').textContent(),'3');
+    await page.locator('#library').click();
+    assert.deepEqual((await page.locator('.library-item strong').allTextContents()).sort(),['Keep this','Route 1']);
+    const savedItem=page.locator('.library-item').filter({hasText:'Keep this'});
+    assert.match(await savedItem.textContent(),/2 pulls/,'Browsing must not overwrite the manual save');
+    await page.locator('.library-item').filter({hasText:'Route 1'}).locator('[data-load]').click();
+    await page.locator('#route-save-discard').click();
+    await restored('Route 1','1');await openRoute('Keep this');await restored();
     // Editing a restored copy must continue to update the same library entry.
     await name.fill('Updated');await page.locator('#add-pull').click();
     await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);

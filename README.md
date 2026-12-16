@@ -12,7 +12,9 @@ Dungeon route planner for Fellowship.
 - View pack efficiency, total route HP, patrol paths, and completion percentage.
 - Routes are stored locally in your browser and can be exported or shared via links.
 
-The planner keeps a working draft so you can resume after reloading the page. **Save** updates your **Routes** library. When switching away from an edited route, choose **Don't Save** to discard the changes or **Cancel** to keep editing. In **Route Together**, each participant chooses independently whether to keep the previous route in their library.
+The dungeon picker keeps a separate draft for each dungeon, both solo and in **Route Together**. Switch back to continue editing, even after reloading the page. Your **Routes** library only changes when you choose **Save**.
+
+When you open, import or create another route, the planner asks before replacing an edited draft. **Don't Save** discards the edits and keeps the last saved version. **Cancel** stops the switch. In **Route Together**, the creator decides before switching and each other participant can then save a copy in their own browser.
 
 Run locally (requires Node.js and npm):
 

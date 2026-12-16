@@ -15,6 +15,9 @@ export async function createRoomSession({code,role='player',name='Player',classI
   // The dungeon picker restores the latest route, but late edits can target any
   // document previously shared in this room, including others in that dungeon.
   let roomRoutes={...cached?.routes};
+  // Only the dungeon picker leaves the previous working copy open for editing.
+  // Other entries in roomRoutes may contain edits the creator already declined.
+  let drafts=new Set(cached?.drafts??[]),browsing=!initialPacket&&cached?.browsing===true;
   let routeKeys=new Set(cached?.routeKeys??Object.values(roomRoutes).map(identityKey));
   let leaderId=initialPacket?participantId:cached?.leaderId||null,profileVersion=0;
   const checkClass=value=>invariant(value===''||classes.some(c=>c.id===value),'Unknown hero/class.');checkClass(classId);
@@ -25,10 +28,13 @@ export async function createRoomSession({code,role='player',name='Player',classI
   const peers=new Map(),hints=new Map(),departed=new Map();
   const localMember=()=>({sessionId,order:localOrder,name,role,participantId,classId,profileVersion});
   const self=()=>localOrder===null?null:localMember();
-  async function saveMetadata(nextIdentity=identity,nextEpoch=roomEpoch){
+  async function saveMetadata(nextIdentity=identity,nextEpoch=roomEpoch,browse=browsing){
     const routes={...roomRoutes,[nextIdentity.dungeonId]:nextIdentity},keys=new Set(routeKeys).add(identityKey(nextIdentity));
-    await storage.saveRoom(roomId,{identity:nextIdentity,roomEpoch:nextEpoch,participantId,leaderId,routes,routeKeys:[...keys]});
-    roomRoutes=routes;routeKeys=keys;
+    const pending=new Set(drafts);
+    if(browse&&document)pending.add(document.identity.dungeonId);
+    pending.delete(nextIdentity.dungeonId);
+    await storage.saveRoom(roomId,{identity:nextIdentity,roomEpoch:nextEpoch,participantId,leaderId,routes,routeKeys:[...keys],drafts:[...pending],browsing:browse});
+    roomRoutes=routes;routeKeys=keys;drafts=pending;browsing=browse;
   }
   function emitPresence(){onPresence(cursors.values().flatMap(cursor=>{const p=[...peers.values()].find(p=>p.member?.sessionId===cursor.sessionId);return eligible(p)?[{...p.member,...cursor}]:[];}));}
   const cursors=createCursorPresence({now,intervalMs:cursorIntervalMs,onChange:emitPresence,send:cursor=>{
@@ -63,7 +69,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
   function emit(){if(!closed){onState(state());emitPresence();}}
   function report(reason){error=reason instanceof Error?reason.message:String(reason);emit();}
   function queue(fn){if(closed||queued>=128)return;queued++;const operation=tail.then(()=>{if(!closed)return fn();});tail=operation.catch(report).finally(()=>queued--);return operation;}
-  async function attach(packet,{replace=false,epoch=roomEpoch}={}){
+  async function attach(packet,{replace=false,epoch=roomEpoch,browse=browsing}={}){
     invariant(replace||!identity||identityKey(identity)===identityKey(packet.identity),'Conflicting route identities in this room.');
     resolveOptions(checkIdentity(packet.identity));
     await prepareOptions(packet.identity);if(closed)return;
@@ -73,15 +79,19 @@ export async function createRoomSession({code,role='player',name='Player',classI
       await nextBinding.flush();
       if(replace&&previous)await previousBinding.flush();
       if(closed)return;
-      await saveMetadata(next.identity,epoch);if(closed)return;
+      const displaced=drafts.has(next.identity.dungeonId)?roomRoutes[next.identity.dungeonId]:null;
+      await saveMetadata(next.identity,epoch,browse);if(closed)return;
       stopLocal?.();stopState?.();document=next;binding=nextBinding;identity=next.identity;roomEpoch=epoch;target=null;installed=true;
       if(replace){cursors.clear();for(const peer of peers.values()){peer.pending.clear();peer.request=null;peer.synced=false;peer.initialSynced=false;peer.check=null;}}
       stopLocal=next.subscribeLocalUpdates(packet=>{for(const [peerId,p] of peers)if(eligible(p))send(peerId,'DELTA',{},packet.bytes);});
       stopState=next.subscribeUpdates(()=>{invalidateCheck();emit();});invalidateCheck();
       onDocument(document,binding);emit();
-      if(replace&&previous&&identityKey(previous.identity)!==identityKey(next.identity)){
+      // A returning peer can miss an explicit load followed by a picker switch.
+      // Offer its displaced draft even when the most recent switch was silent.
+      const draft=displaced&&identityKey(displaced)!==identityKey(next.identity)?displaced:null;
+      if(replace&&previous&&(!browse||draft)&&identityKey(previous.identity)!==identityKey(next.identity)){
         // A participant's library choice must never hold up the room's receive queue.
-        try{Promise.resolve(onPreviousRoute(previous.snapshot(),{local:switching})).catch(report);}catch(reason){report(reason);}
+        try{Promise.resolve(onPreviousRoute(previous.snapshot(),{local:switching,draft,browse})).catch(report);}catch(reason){report(reason);}
       }
       if(previous){await previousBinding.dispose().catch(report);previous.dispose();}
     }finally{if(!installed){await nextBinding.dispose().catch(()=>{});next.dispose();}}
@@ -108,7 +118,10 @@ export async function createRoomSession({code,role='player',name='Player',classI
     if(!transport||closed||(full||kicked)&&type!=='LEAVE')return;
     const h=header(type,extra),frame=encodeMessage(h,bytes),activeTransport=transport,currentGeneration=generation;
     if(type==='DELTA'&&!extra.replyTo){const p=peers.get(peerId);if(p){p.pending.add(h.messageId);if(p.pending.size>256)p.pending.delete(p.pending.values().next().value);p.synced=false;}}
-    Promise.resolve(activeTransport.send(peerId,frame)).catch(reason=>{if(!closed&&generation===currentGeneration){const p=peers.get(peerId);if(p)p.synced=false;report(reason);}});
+    // The hint travels with the selected snapshot, including when a peer relays
+    // it after a reconnect. Older clients ignore optional transport metadata.
+    const metadata=type==='SNAPSHOT'&&h.roomEpoch===roomEpoch&&browsing?'dungeon':undefined;
+    Promise.resolve(activeTransport.send(peerId,frame,metadata)).catch(reason=>{if(!closed&&generation===currentGeneration){const p=peers.get(peerId);if(p)p.synced=false;report(reason);}});
   }
   const helloFields=()=>({role,name,classId,participantId,profileVersion,leaderId,order:localOrder,roster:roster(),hasDocument:Boolean(document)});
   const hello=peerId=>send(peerId,'HELLO',helloFields());
@@ -162,7 +175,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
     peers.clear();cursors.clear();await disconnect();emit();
   }
   function learnRoster(list){for(const member of list)if(member.sessionId!==sessionId&&!hints.has(member.sessionId)&&!departed.has(member.sessionId))hints.set(member.sessionId,{member,until:now()+15000});}
-  async function receive(peerId,frame){
+  async function receive(peerId,frame,metadata){
     const p=peers.get(peerId);if(!p||p.rejected||full||kicked)return;
     const {header:h,bytes}=decodeMessage(frame);
     invariant(h.roomId===roomId,'Wrong room.');
@@ -206,7 +219,8 @@ export async function createRoomSession({code,role='player',name='Player',classI
     }
     if(target&&h.type==='SNAPSHOT'&&h.roomEpoch===target.epoch&&h.replyTo===p.request?.id&&h.identity&&identityKey(h.identity)===identityKey(target.identity)){
       invariant(p.member&&admitted(p.member.sessionId)&&admitted(sessionId),'Complete the room handshake first.');
-      await attach({identity:target.identity,kind:'snapshot',bytes},{replace:true,epoch:target.epoch});if(closed)return;
+      const browse=metadata==='dungeon'&&identity.dungeonId!==target.identity.dungeonId;
+      await attach({identity:target.identity,kind:'snapshot',bytes},{replace:true,epoch:target.epoch,browse});if(closed)return;
       p.initialSynced=true;p.synced=true;error=undefined;for(const id of peers.keys())hello(id);emit();return;
     }
     // Route identity selects the document; room generation only selects the active view.
@@ -229,7 +243,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
       send(peerId,packet.kind==='snapshot'?'SNAPSHOT':'DELTA',{replyTo:h.messageId},packet.bytes);return;
     }
     if(h.replyTo&&h.replyTo!==p.request?.id)return; // Late responses to timed-out requests are recovered by the next vector exchange.
-    if(!document){if(h.type!=='SNAPSHOT'||!h.replyTo)return;await attach({identity,kind:'snapshot',bytes});if(closed)return;for(const id of peers.keys())hello(id);}
+    if(!document){if(h.type!=='SNAPSHOT'||!h.replyTo)return;await attach({identity,kind:'snapshot',bytes},{browse:metadata==='dungeon'});if(closed)return;for(const id of peers.keys())hello(id);}
     else {if(!h.replyTo)invariant(p.member.role==='player','Spectators cannot send edits.');document.import({identity,kind:h.type==='SNAPSHOT'?'snapshot':'update',bytes});}
     if(h.replyTo){for(const id of p.request?.pending||[])p.pending.delete(id);p.request=null;p.initialSynced=true;p.synced=!p.pending.size;}
     else if(h.type==='DELTA')send(peerId,'ACK',{replyTo:h.messageId});error=undefined;emit();
@@ -253,7 +267,7 @@ export async function createRoomSession({code,role='player',name='Player',classI
       const active=await transportFactory({roomId,connectionConfig,signal:controller.signal,
         onPeerJoin:peerId=>{if(current===generation)joinPeer(peerId);},
         onPeerLeave:peerId=>{if(current===generation)leavePeer(peerId);},
-        onMessage:(peerId,frame)=>{if(current===generation)queue(async()=>{if(current!==generation)return;try{await receive(peerId,frame);}catch(reason){const p=peers.get(peerId);if(p){p.rejected=true;p.error=reason.message;}report(reason);}});},
+        onMessage:(peerId,frame,metadata)=>{if(current===generation)queue(async()=>{if(current!==generation)return;try{await receive(peerId,frame,metadata);}catch(reason){const p=peers.get(peerId);if(p){p.rejected=true;p.error=reason.message;}report(reason);}});},
         onPresence:(peerId,payload)=>{if(current===generation)receivePresence(peerId,payload);},
         onError:reason=>{if(current===generation)report(reason);},
       });
@@ -272,15 +286,17 @@ export async function createRoomSession({code,role='player',name='Player',classI
       const [peerId]=entry;await transport.send(peerId,encodeMessage(header('KICK',{targetSessionId})));
     },
     async savedRoute(dungeonId){const selected=roomRoutes[dungeonId];if(!selected)return null;const packet=await storage.load(selected.routeId);invariant(!packet||identityKey(packet.identity)===identityKey(selected),'Saved room route identity changed.');return packet;},
-    async switchDocument(packet){
+    hasDraft(dungeonId){return drafts.has(dungeonId);},
+    async switchDocument(packet,{browse=false}={}){
       invariant(state().canChangeDungeon,'Only the room creator can change the shared route.');
       invariant(queued<128,'Room is busy. Try again.');
       return queue(async()=>{
         invariant(state().canChangeDungeon,'Only the room creator can change the shared route.');
         invariant(packet.identity.routeId!==identity.routeId,'This route is already selected.');
+        invariant(!browse||packet.identity.dungeonId!==identity.dungeonId,'Choose a different dungeon.');
         invariant(roomEpoch<Number.MAX_SAFE_INTEGER,'Room generation limit reached.');
         switching=true;emit();
-        try{await attach(packet,{replace:true,epoch:roomEpoch+1});error=undefined;for(const id of peers.keys())hello(id);}
+        try{await attach(packet,{replace:true,epoch:roomEpoch+1,browse});error=undefined;for(const id of peers.keys())hello(id);}
         finally{switching=false;emit();}
       });
     },

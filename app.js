@@ -261,13 +261,14 @@ async function saveToLibrary(view){
   if(index<0)store.saved.push(saved);else store.saved[index]=saved;
   if(routeDocument)updateSaveButton();
 }
-function askToSave(view,{participant=false,error=''}={}){
+function askToSave(view,{participant=false,background=false,error=''}={}){
   const dialog=$('#route-save-dialog');
   const saved=bookmarkFor(view.id);
-  $('#route-save-title').textContent=saved?`Save changes to “${view.name}”?`:`Save “${view.name}”?`;
+  const mapName=data.dungeons.find(d=>d.id===view.dungeonId)?.name;
+  $('#route-save-title').textContent=saved?`Save changes to “${saved.name}”?`:`Save “${view.name}”?`;
   $('#route-save-message').textContent=participant
-    ?'The room switched routes. Save the previous route to your library in this browser?'
-    :[roomSession?'Switching routes affects everyone in the room.':'',
+    ?`The room switched routes. Save the previous ${mapName} route to your library in this browser?`
+    :[background?`This will replace your draft for ${mapName}.`:roomSession?'Switching routes affects everyone in the room.':'',
       saved?'Choose Don’t Save to keep the last saved version in your library.':'Choose Don’t Save to discard this route without adding it to your library.'].filter(Boolean).join(' ');
   $('#route-save-error').textContent=error;
   $('#route-save-error').hidden=!error;
@@ -287,17 +288,34 @@ function forgetDraft(discarded){
   if(discarded.bookmarkId)store.drafts[discarded.dungeonId]={bookmarkId:discarded.bookmarkId};
   else delete store.drafts[discarded.dungeonId];
 }
-async function beforeRouteChange(document){
+async function beforeRouteChange(document,{background=false}={}){
   if(!document)return {};
   const view=document.snapshot();
   if(!hasRouteChanges(view,bookmarkFor(view.id)))return {};
-  const choice=await askToSave(view);
+  const choice=await askToSave(view,{background});
   if(choice==='discard')return {discarded:discardedDraft(view)};
   if(choice!=='save')return null;
   await persist();
   // Other players can keep editing while the creator decides.
   await saveToLibrary(document.snapshot());
   return {};
+}
+async function beforeDraftReplacement(target,packet){
+  if(!packet)return {};
+  const draft=restoreRouteDocument(packet,{dungeon:target,enemies});
+  try{return await beforeRouteChange(draft,{background:true});}finally{draft.dispose();}
+}
+async function beforeRouteLoad(current,target){
+  if(!current||current.identity.dungeonId===target.id)return beforeRouteChange(current);
+  // Loading a route directly can also replace a draft left on the destination map.
+  const draftId=store.drafts[target.id];
+  const packet=roomSession
+    ?roomSession.hasDraft(target.id)&&await roomSession.savedRoute(target.id)
+    :typeof draftId==='string'&&await routeStorage.load(draftId);
+  const destination=await beforeDraftReplacement(target,packet);
+  if(!destination)return null;
+  const decision=await beforeRouteChange(current);
+  return decision&&{...decision,discardedTarget:destination.discarded};
 }
 async function offerPreviousRoute(view){
   const saved=bookmarkFor(view.id);
@@ -363,12 +381,12 @@ async function soloDocument(target,{incoming,bookmarkId,resumeId,fresh}){
 async function loadDungeon(id,request){
   routeBusy=true;
   try{
-    const decision=await beforeRouteChange(routeDocument);
+    const selected=data.dungeons.find(d=>d.id===id)||data.dungeons[0];
+    const target=await startupStep('Loading dungeon',()=>data.loadDungeon(selected.id));
+    const decision=request.browse?{}:await beforeRouteLoad(routeDocument,target);
     if(!decision)return false;
     drag=null;draft=[];
     await persist();
-    const selected=data.dungeons.find(d=>d.id===id)||data.dungeons[0];
-    const target=await startupStep('Loading dungeon',()=>data.loadDungeon(selected.id));
     const next=await soloDocument(target,request);
     if(!startupReady)startupPhase='Saving initial route';
     const binding=routeStorage.bind(next,storageStatus);
@@ -412,10 +430,16 @@ async function startRoom({code,name,classId='',role='player',config={},create=fa
     session=await createRoomSession({code,role,name,classId,classes:data.heroes,initialPacket:packet,storage:routeStorage,connectionConfig:config,
       resolveOptions:identity=>{const target=data.dungeons.find(d=>d.id===identity.dungeonId);if(!target||identity.buildId!==data.manifest.buildId)throw new Error('This room uses an incompatible dungeon or game data build.');return {dungeon:target,enemies};},
       prepareOptions:identity=>data.loadDungeon(identity.dungeonId),
-      onPreviousRoute:(view,{local})=>{
+      onPreviousRoute:(view,{local,draft,browse})=>{
         if(local)return;
         // A slow decision must not stall synchronization or lose the next offer.
-        participantPrompts=participantPrompts.then(()=>offerPreviousRoute(view)).catch(error=>toast(error.message));
+        if(!browse)participantPrompts=participantPrompts.then(()=>offerPreviousRoute(view)).catch(error=>toast(error.message));
+        if(draft)participantPrompts=participantPrompts.then(async()=>{
+          const packet=await routeStorage.load(draft.routeId);
+          if(!packet)return;
+          const previous=restoreRouteDocument(packet,{dungeon:await data.loadDungeon(draft.dungeonId),enemies});
+          try{await offerPreviousRoute(previous.snapshot());}finally{previous.dispose();}
+        }).catch(error=>toast(error.message));
       },
       onKicked:async()=>{if(roomSession===session){$('#dialog').close();await leaveRoom();toast('You were disconnected by the room creator.');}},
       onStorage:storageStatus,onPresence:cursors=>cursorUI?.setRemote(cursors),
@@ -434,7 +458,8 @@ async function startRoom({code,name,classId='',role='player',config={},create=fa
     throw error;
   }
 }
-async function roomRoutePacket(target,{incoming,saved,packet}){
+async function roomRoutePacket(target,{incoming,saved,packet,resume}){
+  if(packet&&resume)return packet;
   const options={dungeon:target,enemies,role:'player'};
   // Keep an untouched empty route. Edited room history without a bookmark
   // must not resurrect a draft the creator chose to discard.
@@ -445,7 +470,7 @@ async function roomRoutePacket(target,{incoming,saved,packet}){
   const next=saved?await savedDocument(saved,options,packet):createRouteDocument(incoming||await createRoute(target),options);
   try{return next.exportSnapshot();}finally{next.dispose();}
 }
-async function selectRoomRoute(id,{incoming,bookmarkId,preview}){
+async function selectRoomRoute(id,{incoming,bookmarkId,preview,browse=false}){
   if(!preview&&!incoming&&!bookmarkId&&id===dungeon.id)return false;
   if(bookmarkId&&bookmarkId===bookmarkFor(route.id)?.id)return false;
   const session=roomSession;
@@ -454,15 +479,15 @@ async function selectRoomRoute(id,{incoming,bookmarkId,preview}){
   try{
     const target=await data.loadDungeon(id);
     const packet=preview||incoming?null:bookmarkId?await routeStorage.loadWorkingCopy(bookmarkId):await session.savedRoute(id);
-    const saved=bookmarkFor(bookmarkId??packet?.identity.routeId);
-    if(bookmarkId&&!saved)throw new Error('Saved route data is missing.');
+    if(bookmarkId&&!bookmarkFor(bookmarkId))throw new Error('Saved route data is missing.');
     // Include edits received while loading the target. Allocate a name or
     // link a restored copy only after the creator confirms the switch.
-    const decision=await beforeRouteChange(session.document);
+    const decision=browse?{}:await beforeRouteLoad(session.document,target);
     if(!decision)return false;
-    const replacement=preview?preview.exportSnapshot():await roomRoutePacket(target,{incoming,saved,packet});
-    await session.switchDocument(replacement);
-    try{await discardRoomDraft(decision.discarded);toast('Route changed for everyone.');}
+    const saved=bookmarkFor(bookmarkId??packet?.identity.routeId);
+    const replacement=preview?preview.exportSnapshot():await roomRoutePacket(target,{incoming,saved,packet,resume:browse&&session.hasDraft(id)});
+    await session.switchDocument(replacement,{browse});
+    try{await discardRoomDraft(decision.discarded);await discardRoomDraft(decision.discardedTarget);toast('Route changed for everyone.');}
     catch(error){toast('Route changed, but the previous draft could not be discarded. '+error.message);}
     return true;
   }finally{
@@ -487,11 +512,22 @@ function updateRoomControls(){
 async function leaveRoom(){
   if(!roomSession||roomTransition&&!roomSession.state().kicked)return;roomTransition=true;
   if(logPreview)await logImportUI.cancelReview();
-  const session=roomSession,packet=session.document?.exportSnapshot(),fallback=store.lastDungeon||dungeon.id;
-  try{await session.binding?.flush();}catch(error){if(!session.state().kicked){roomTransition=false;if(routeDocument)render();throw error;}}
+  const session=roomSession,shared=session.document?.identity,soloId=store.drafts[shared?.dungeonId];
+  const separate=shared&&typeof soloId==='string'&&soloId!==shared.routeId;
+  try{
+    // Leaving continues the shared route in solo mode. A different solo draft
+    // may still be open on this map if the creator switched dungeons.
+    if(separate&&!session.state().kicked){
+      const decision=await beforeDraftReplacement(dungeon,await routeStorage.load(soloId));
+      if(!decision){roomTransition=false;render();return;}
+      if(session.document?.identity!==shared)throw new Error('The shared route changed. Try leaving again.');
+    }
+    await session.binding?.flush();
+  }catch(error){if(!session.state().kicked){roomTransition=false;if(routeDocument)render();throw error;}}
+  const resumeId=separate&&session.state().kicked?soloId:shared?.routeId;
   stopRoute?.();routeDocument=null;routeBinding=null;let leaveError;try{await session.leave();}catch(error){leaveError=error;}roomSession=null;roomTransition=false;roomResume=null;
   try{sessionStorage.removeItem('rt-room');}catch{}const url=new URL(location.href);url.hash='';window.history.replaceState(null,'',url);roomUI.update(null);
-  if(packet)await selectDungeon(packet.identity.dungeonId,{resumeId:packet.identity.routeId});else await selectDungeon(fallback);updateRoomControls();if(leaveError)throw leaveError;
+  if(resumeId)await selectDungeon(shared.dungeonId,{resumeId});else await selectDungeon(store.lastDungeon||dungeon.id);updateRoomControls();if(leaveError)throw leaveError;
 }
 function setupRooms(){
   cursorUI=createCursorOverlay({classes:data.heroes,map:$('#map'),getContext:()=>!logPreview&&mapLayer&&roomSession?.document&&!roomSession.state().full?{mapLayer,dungeon}:null,onCursor:cursor=>roomSession?.setCursor(cursor)});
@@ -1641,7 +1677,7 @@ async function commitLogImport(){
     closeLogPreview();
     return;
   }
-  const previous=logPreview,decision=await beforeRouteChange(previous.document);
+  const previous=logPreview,decision=await beforeRouteLoad(previous.document,dungeon);
   if(!decision){closeLogPreview();return;}
   const binding=routeStorage.bind(routeDocument,storageStatus);
   try{
@@ -1800,7 +1836,7 @@ function bind(){
   }
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideChickenTooltip();});
   window.addEventListener('resize',hideChickenTooltip);
-  $('#dungeon').onchange=run(e=>selectDungeon(e.target.value));if($('#floors'))$('#floors').onclick=e=>{const b=e.target.closest('[data-floor]');if(b)chooseFloor(Number(b.dataset.floor));};
+  $('#dungeon').onchange=run(e=>selectDungeon(e.target.value,{browse:true}));if($('#floors'))$('#floors').onclick=e=>{const b=e.target.closest('[data-floor]');if(b)chooseFloor(Number(b.dataset.floor));};
   $('#difficulty').onchange=e=>{
     hideHover();hidePullTooltip();hideChickenTooltip();
     const [level,variant]=e.target.value.split('-');

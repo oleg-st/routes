@@ -15,12 +15,12 @@ function storage(){const packets=new Map(),rooms=new Map();return {
   async load(id){return packets.get(id);},async loadRoom(id){return rooms.get(id);},async saveRoom(id,value){rooms.set(id,structuredClone(value));},
   bind(doc){packets.set(doc.identity.routeId,doc.exportSnapshot());const stop=doc.subscribeUpdates(()=>packets.set(doc.identity.routeId,doc.exportSnapshot()));return {async flush(){},async dispose(){stop();}};},
 };}
-function network(){const endpoints=new Map();let serial=0,drop=()=>false;const sent=[];return {sent,deliver(from,to,frame){endpoints.get(to)?.onMessage(from,frame);},
+function network(){const endpoints=new Map();let serial=0,drop=()=>false;const sent=[];return {sent,deliver(from,to,frame,metadata){endpoints.get(to)?.onMessage(from,frame,metadata);},
   setDrop(fn){drop=fn;},
   factory:async callbacks=>{
     const id=String(++serial),others=[...endpoints.entries()];endpoints.set(id,callbacks);
     queueMicrotask(()=>{for(const [peer,cb]of others){callbacks.onPeerJoin(peer);cb.onPeerJoin(id);}});
-    return {async send(target,frame){sent.push({from:id,to:target,frame:structuredClone(frame)});if(drop(id,target,decodeMessage(frame)))return;const cb=endpoints.get(target);if(cb)queueMicrotask(()=>{if(endpoints.has(id)&&endpoints.has(target))cb.onMessage(id,structuredClone(frame));});},sendPresence(target,payload){const cb=endpoints.get(target);if(cb)queueMicrotask(()=>cb.onPresence(id,structuredClone(payload)));},async close(){endpoints.delete(id);for(const cb of endpoints.values())cb.onPeerLeave(id);}};
+    return {async send(target,frame,metadata){sent.push({from:id,to:target,frame:structuredClone(frame),metadata});if(drop(id,target,decodeMessage(frame)))return;const cb=endpoints.get(target);if(cb)queueMicrotask(()=>{if(endpoints.has(id)&&endpoints.has(target))cb.onMessage(id,structuredClone(frame),metadata);});},sendPresence(target,payload){const cb=endpoints.get(target);if(cb)queueMicrotask(()=>cb.onPresence(id,structuredClone(payload)));},async close(){endpoints.delete(id);for(const cb of endpoints.values())cb.onPeerLeave(id);}};
   },
 };}
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,5));}assert.ok(await fn(),'Timed out waiting for room state');}
@@ -214,6 +214,72 @@ test('Only the creator switches dungeons; sessions persist, spectators follow, o
   await host.switchDocument(await host.savedRoute(old.identity.dungeonId));await until(()=>[guest,viewer].every(s=>s.state().roomEpoch===3));
   assert.equal(guest.document.snapshot().name,'Saved first dungeon');assert.equal(host.document.identity.documentId,old.identity.documentId);
 });
+test('Browsing dungeons resumes shared edits silently and an explicit load offers both displaced routes',async t=>{
+  const net=network(),first=seed(),second=nextDungeonPacket(),offers=[[],[],[]],store=storage();
+  const join=(index,config)=>member(t,net,{resolveOptions:dungeonSwitchOptions,...config,
+    onPreviousRoute:(view,{local,draft})=>offers[index].push({id:view.id,local,draft})});
+  const host=await join(0,{initialPacket:first,storage:store}),guest=await join(1),viewer=await join(2,{role:'spectator'});
+  const all=[host,guest,viewer],other=second.identity.dungeonId;
+  await until(()=>all.every(s=>s.state().connected===2));
+  guest.document.execute({type:'add-pull',id:'work-in-progress'});
+  await until(()=>all.every(s=>s.document.snapshot().pulls.length===2));
+  await host.switchDocument(second,{browse:true});
+  await until(()=>all.every(s=>s.state().roomEpoch===2));
+  for(const s of all)assert.ok(s.hasDraft(dungeon.id));
+  await host.switchDocument(await host.savedRoute(dungeon.id),{browse:true});
+  await until(()=>all.every(s=>s.state().roomEpoch===3));
+  for(const s of all){
+    assert.deepEqual(s.document.identity,first.identity);
+    assert.ok(s.document.snapshot().pulls.some(p=>p.id==='work-in-progress'));
+    assert.ok(s.hasDraft(other));assert.equal(s.hasDraft(dungeon.id),false);
+  }
+  const replacement=nextDungeonPacket(),saveRoom=store.saveRoom;
+  store.saveRoom=async()=>{throw Error('Checkpoint failed');};
+  await assert.rejects(host.switchDocument(replacement),/Checkpoint failed/);
+  assert.ok(host.hasDraft(other));assert.deepEqual((await host.savedRoute(other)).identity,second.identity);
+  assert.deepEqual(offers,[[],[],[]]);
+  store.saveRoom=saveRoom;
+  await host.switchDocument(replacement);
+  await until(()=>all.every(s=>s.state().roomEpoch===4));
+  assert.deepEqual(offers,[true,false,false].map(local=>[{id:first.identity.routeId,local,draft:second.identity}]));
+  for(const s of all)assert.equal(s.hasDraft(other)||s.hasDraft(dungeon.id),false);
+});
+test('A reloaded guest relays a dungeon switch to a returning spectator without a save prompt',async t=>{
+  const net=network(),guestStore=storage(),viewerStore=storage(),offers=[];
+  const join=config=>member(t,net,{resolveOptions:dungeonSwitchOptions,onPreviousRoute:view=>offers.push(view),...config});
+  const host=await join({initialPacket:seed()}),guest=await join({storage:guestStore}),viewer=await join({storage:viewerStore,role:'spectator'});
+  await until(()=>[host,guest,viewer].every(s=>s.state().connected===2));
+  await viewer.leave();
+  await host.switchDocument(nextDungeonPacket(),{browse:true});
+  await until(()=>guest.state().roomEpoch===2);
+  await host.leave();await guest.leave();
+  const relay=await join({storage:guestStore});
+  assert.ok(relay.hasDraft(dungeon.id));
+  net.sent.length=0;
+  net.setDrop((a,b,m)=>m.header.type==='SNAPSHOT');
+  const restored=await join({storage:viewerStore,role:'spectator'});
+  const snapshot=()=>net.sent.find(m=>decodeMessage(m.frame).header.type==='SNAPSHOT');
+  await until(snapshot);
+  const delayed=snapshot();net.deliver(delayed.from,delayed.to,delayed.frame,delayed.metadata);
+  await until(()=>restored.state().roomEpoch===2);
+  assert.deepEqual(restored.document.identity,relay.document.identity);
+  assert.ok(restored.hasDraft(dungeon.id));assert.deepEqual(offers,[]);
+});
+test('A guest who missed a replacement can still save the displaced draft on return',async t=>{
+  const net=network(),first=seed(),second=nextDungeonPacket(),offers=[];
+  const host=await member(t,net,{initialPacket:first,resolveOptions:dungeonSwitchOptions});
+  const guest=await member(t,net,{resolveOptions:dungeonSwitchOptions,onPreviousRoute:(_,event)=>offers.push(event)});
+  await until(()=>guest.document&&host.state().connected===1);
+  await host.switchDocument(second,{browse:true});await until(()=>guest.state().roomEpoch===2);
+  net.setDrop(()=>true);
+  const replacement=seed();
+  await host.switchDocument(replacement);
+  await host.switchDocument(second,{browse:true});
+  await host.switchDocument(replacement,{browse:true});
+  net.setDrop(()=>false);host.tick();await until(()=>guest.state().roomEpoch===5);
+  assert.deepEqual(offers,[{local:false,browse:true,draft:first.identity}]);
+  assert.ok(guest.hasDraft(second.identity.dungeonId));
+});
 test('Only the creator can load another route in the same dungeon; players and spectators follow',async t=>{
   const net=network(),first=seed(),next=seed(),previous=[[],[],[]];
   const record=index=>(view,{local})=>previous[index].push({id:view.id,name:view.name,local});
@@ -225,6 +291,7 @@ test('Only the creator can load another route in the same dungeon; players and s
   await assert.rejects(guest.switchDocument(next),/Only the room creator/);
   await assert.rejects(viewer.switchDocument(next),/Only the room creator/);
   await assert.rejects(host.switchDocument(first),/already selected/);
+  await assert.rejects(host.switchDocument(next,{browse:true}),/different dungeon/);
   assert.equal(host.state().roomEpoch,1);assert.deepEqual(previous,[[],[],[]]);
   await host.switchDocument(next);
   await until(()=>all.every(s=>s.state().roomEpoch===2&&s.state().syncStatus==='synced'));
@@ -251,6 +318,8 @@ test('A failed room checkpoint leaves the current route active without a save pr
   const net=network(),previous=[],store=storage(),saveRoom=store.saveRoom;
   const host=await member(t,net,{initialPacket:seed(),storage:store,resolveOptions:dungeonSwitchOptions,onPreviousRoute:view=>previous.push(view)}),before=host.document.identity,next=nextDungeonPacket();
   store.saveRoom=async()=>{throw Error('Checkpoint failed');};
+  await assert.rejects(host.switchDocument(next,{browse:true}),/Checkpoint failed/);
+  assert.equal(host.hasDraft(dungeon.id),false);assert.equal(await host.savedRoute(next.identity.dungeonId),null);
   await assert.rejects(host.switchDocument(next),/Checkpoint failed/);assert.deepEqual(host.document.identity,before);assert.equal(host.state().roomEpoch,1);assert.equal(host.state().canChangeDungeon,true);assert.equal(previous.length,0);
   store.saveRoom=saveRoom;await host.switchDocument(next);assert.equal(host.state().roomEpoch,2);assert.equal(previous.length,1);
 });
