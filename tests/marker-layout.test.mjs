@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {pullLabelPosition,separateMarkerCenters,warpstoneArrowTip,shroudDestination} from '../map-geometry.js';
+import {pullOutline,pullLabelArea,pullLabelPosition,separateMarkerCenters,warpstoneArrowTip,warpstoneArrowPath,addWarpstoneLabelObstacles,shroudDestination} from '../map-geometry.js';
 import {enemyMarkerRadius} from '../data/enemy-marker-sizes.js';
 import {markerAnchor} from '../data/marker-anchors.js';
 import {mapViews,mapCoordinates} from '../map-views.js';
@@ -35,21 +35,68 @@ test('Game Vexira keeps her portrait inside the lair on both overviews without m
   assert.deepEqual(boss,original);
 });
 
-test('Pull numbers only shift at a Warpstone and recover their original position at higher zoom',()=>{
-  const stone={point:[100,100],size:1};
-  assert.deepEqual(pullLabelPosition(120,100,[],1),[120,100]);
-  assert.deepEqual(pullLabelPosition(120,100,[stone],1),[126,100]);
-  assert.deepEqual(pullLabelPosition(120,100,[stone],.5),[120,100]);
-  assert.deepEqual(pullLabelPosition(100,75,[stone],1),[100,69]);
-  assert.deepEqual(pullLabelPosition(100,100,[stone],1),[126,100]);
-  assert.deepEqual(pullLabelPosition(70,109,[stone],1,[18,-9]),[56,109]);
-  assert.deepEqual(stone.point,[100,100]);
+test('Pull numbers use the center, then a free spot along the inside edge',()=>{
+  const area=pullLabelArea(pullOutline([[0,0]],60));
+  assert.deepEqual(pullLabelPosition(area,{unit:1,obstacles:[]}),[0,0]);
+  const gate={x1:0,y1:0,r:37,ry:44};
+  const [x,y]=pullLabelPosition(area,{unit:1,obstacles:[gate]});
+  assert.ok((x/gate.r)**2+(y/gate.ry)**2>=1);
+  assert.ok(area.edges.every(e=>x*e.nx+y*e.ny<=e.dist-12));
 });
 
-test('A pull label cannot be pushed into the next entrance in a cluster',()=>{
-  const stones=[-120,-30,0,30,120].map(x=>({point:[x,0],size:1}));
-  assert.deepEqual(pullLabelPosition(0,0,stones,1),[0,31]);
-  assert.deepEqual(pullLabelPosition(0,0,stones.reverse(),1),[0,31]);
+test('A single portrait with no interior space gets a number attached to its contour',()=>{
+  const area=pullLabelArea(pullOutline([[0,0]],20));
+  const [x,y]=pullLabelPosition(area,{unit:1,obstacles:[{x1:0,y1:0,r:28}]});
+  assert.ok(Math.hypot(x,y)>=28&&Math.hypot(x,y)<32);
+});
+
+test('Zoom keeps the original pull anchor even when the center or another side becomes free',()=>{
+  const area=pullLabelArea(pullOutline([[0,0]],70));
+  const anchor=[30,15],options={unit:.5,anchor,obstacles:[]};
+  assert.deepEqual(pullLabelPosition(area,options),anchor);
+  const gate={x1:23,y1:14,r:13,ry:16};
+  const [x,y]=pullLabelPosition(area,{...options,obstacles:[gate]});
+  assert.ok(((x-gate.x1)/gate.r)**2+((y-gate.y1)/gate.ry)**2>=1);
+  assert.ok(Math.hypot(x-anchor[0],y-anchor[1])<=10);
+  assert.deepEqual(pullLabelPosition(area,{...options,previous:[x,y]}),[x,y]);
+  assert.deepEqual(pullLabelPosition(area,{...options,previous:[x,y],zoomStep:.2}),anchor);
+});
+
+test('A nearby outline cannot send the number to the other end of a long pull on zoom',()=>{
+  const area=pullLabelArea(pullOutline([[-100,0],[100,0]],40));
+  for(const side of [-1,1]){
+    const anchor=[side*100,0],neighbor=pullLabelArea(pullOutline([anchor],30));
+    const obstacles=[{x1:anchor[0],y1:10,r:20}];
+    const [x,y]=pullLabelPosition(area,{unit:1,anchor,obstacles,areas:[area,neighbor]});
+    assert.ok(Math.hypot(x-anchor[0],y-10)>=20);
+    assert.ok(Math.hypot(x-anchor[0],y)<22);
+  }
+});
+
+test('A pull label clears clustered entrance ovals, other labels and adjacent contours',()=>{
+  const area=pullLabelArea(pullOutline([[0,0]],22));
+  const neighbor=pullLabelArea(pullOutline([[40,0]],24));
+  const obstacles=[-60,-30,0,30].map(x1=>({x1,y1:-30,r:26,ry:31}));
+  obstacles.push({x1:-33,y1:16,r:26,ry:26});
+  const place=()=>pullLabelPosition(area,{unit:1,obstacles,areas:[area,neighbor]});
+  const [x,y]=place();
+  for(const gate of obstacles)assert.ok(((x-gate.x1)/gate.r)**2+((y-gate.y1)/gate.ry)**2>=1);
+  assert.ok(Math.hypot(x-40,y)>=24+12);
+  obstacles.reverse();
+  assert.deepEqual(place(),[x,y]);
+});
+
+test('A crowded perimeter can use the clear interior, including at the viewport edge',()=>{
+  const area=pullLabelArea(pullOutline([[-45,-45],[45,45],[45,-45],[-45,45]],15));
+  const obstacles=[];
+  for(let d=-80;d<=80;d+=20)for(const edge of [-78,78]){
+    obstacles.push({x1:d,y1:edge,r:24},{x1:edge,y1:d,r:24});
+  }
+  assert.deepEqual(pullLabelPosition(area,{unit:1,obstacles}),[0,0]);
+  const view={x:-50,y:-50,w:100,h:100};
+  assert.deepEqual(pullLabelPosition(area,{unit:1,obstacles:[],view}),[0,0]);
+  const [x,y]=pullLabelPosition(area,{unit:1,obstacles:[...obstacles,{x1:0,y1:0,r:23}]});
+  assert.ok(Math.hypot(x,y)>=23&&Math.max(Math.abs(x),Math.abs(y))<45);
 });
 
 test('small overlaps stay in place and deeper overlaps stop at 25% of the smaller diameter',()=>{
@@ -95,6 +142,53 @@ test('Warpstone arrowheads clear crowded exits in either direction and stay on t
   const mirrored=pack.map(({x,y,r})=>({x:200-x,y:-y,r}));
   assert.equal(warpstoneArrowTip(mirrored,{...arrow,reverse:true}),tip);
   assert.ok(warpstoneArrowTip([{x:145,y:10,r:55}],arrow)>100);
+});
+
+test('A crowded exit can use the free space just outside the portal rim',()=>{
+  const arrow={length:110,padding:20,exitPadding:13,head:14,y:0};
+  const pack=[{x:50,y:0,r:9},{x:65,y:8,r:9}];
+  assert.equal(warpstoneArrowTip(pack,arrow),97);
+  assert.equal(warpstoneArrowTip([...pack,{x:91,y:0,r:8}],arrow),62);
+});
+
+test('Warpstone lanes bend only at nearby gates in both directions',()=>{
+  const options={length:200,padding:29,head:14,lane:0,tip:171};
+  const straight=warpstoneArrowPath([],options);
+  assert.deepEqual(warpstoneArrowPath([{x:32,y:-40,r:17}],options),straight);
+  const gate={x:32,y:-10,r:17};
+  const bend=warpstoneArrowPath([gate],options);
+  assert.ok(bend.sy>0&&bend.start<straight.start);
+  assert.equal(bend.ey,straight.ey);
+  assert.deepEqual(warpstoneArrowPath([{x:168,y:10,r:17}],{...options,reverse:true}),bend);
+  const atGate=lane=>{
+    const {start,base,sy,cy,ey}=warpstoneArrowPath([gate],{...options,lane});
+    const t=(gate.x-start)/(base-start);
+    return (1-t)**2*sy+2*t*(1-t)*cy+t*t*ey;
+  };
+  assert.ok(atGate(-8)>gate.y+gate.r);
+  assert.ok(atGate(8)-atGate(-8)>3);
+});
+
+test('A short Warpstone arrow keeps its full head clear of a gate near the tip',()=>{
+  const gate={x:34,y:-8,r:6};
+  const path=warpstoneArrowPath([gate],{length:70,padding:16,head:14,lane:0,tip:42});
+  assert.ok(path.ey-6>gate.y+gate.r);
+  assert.equal(path.angle,0);
+});
+
+test('A pull label and its badge clear the shaft, the head and nearby portals together',()=>{
+  const obstacles=[{x1:120,y1:126,r:26,ry:31}];
+  const path=warpstoneArrowPath([],{length:240,padding:20,head:14,lane:0,tip:220});
+  addWarpstoneLabelObstacles(obstacles,path,14,(x,y)=>[x,y+100],1);
+  for(const cx of [80,120,210]){
+    const area=pullLabelArea(pullOutline([[cx,130]],19));
+    const [x,y]=pullLabelPosition(area,{unit:1,obstacles,badge:[18,-9]});
+    for(const [px,py] of [[x,y],[x+18,y-9]]){
+      assert.ok(((px-120)/26)**2+((py-126)/31)**2>=1);
+      assert.ok(Math.hypot(px-Math.max(20,Math.min(path.base,px)),py-100)>=18);
+      assert.ok(Math.hypot(px-211.6,py-100)>=23.4);
+    }
+  }
 });
 
 test('marker radius grows continuously across zoom levels, including the former 1.5 threshold',()=>{

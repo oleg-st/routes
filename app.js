@@ -1,7 +1,7 @@
 import {uid,enemyHealth,newRoute,hasRouteChanges,newPull,pullColor,scorePull,scoreRoute,placementScore,dungeonPackEfficiencies,packEfficiencyColor,englishDefaultLabel,effectivePositions,bloodTimeline,shadowTimeline,shadowTarget,orbCount,applyModifierPresets,encodeRoute,decodeRoute,isRouteHash,routeShareHash} from './route-model.js';
 import {bloodRules,placementBloodDrop,positionsBlood} from './blood.js';
 import {actionGap,routeActions,routeEntries} from './route-actions.js';
-import {pullOutline,pullLabelPosition,separateMarkerCenters,warpstoneArrowTip,shroudDestination} from './map-geometry.js';
+import {pullOutline,pullLabelArea,pullLabelPosition,pullLabelRadius,separateMarkerCenters,warpstoneArrowTip,warpstoneArrowPath,addWarpstoneLabelObstacles,shroudDestination} from './map-geometry.js';
 import {planPullSplit} from './pull-split.js';
 import {markerSymbols,markerColors,markerIcon,numberedAnnotations,markerSymbol,legacyMarkerGlyph} from './marker-symbols.js';
 import {onMap,mapCoordinates,drawingOnMap,drawingPointFromMap,mapStart,mapCampfires,mapBloodTowers,mapPatrols} from './map-views.js';
@@ -67,6 +67,7 @@ let roomSession=null,roomUI,cursorUI,roomTransition=false,roomResume=null;
 let hoveredPack=null;
 let enemyMarkerCenters=new Map();
 let enemyMarkerLayoutKey='';
+let pullLabelAnchors=new Map();
 let mapRenderDeferred=false,mapRenderTimer;
 let markerScaleFrame,renderedMarkerRadius=0,markerScaleFactor=1,markerScaleTargets=[];
 let markerGeometry=new Map();
@@ -591,6 +592,7 @@ function chooseFloor(index){
 }
 function fitMap(){
   clearTimeout(mapRenderTimer);mapRenderDeferred=false;
+  pullLabelAnchors.clear();
   baseView={x:0,y:0,w:mapLayer.width,h:mapLayer.height};view={...baseView};
   if(matchMedia('(max-width:760px)').matches){
     const start=mapStart(dungeon,mapLayer)||[view.w/2,view.h/2];
@@ -951,7 +953,7 @@ function routeArrowhead(x,y,angle,size,existing){
   head.setAttribute('transform',`translate(${x} ${y}) rotate(${angle*180/Math.PI}) scale(${size/14})`);
   return head;
 }
-function drawWarpstoneArrows(root,ends,actions,unit,obstacles){
+function drawWarpstoneArrows(root,ends,actions,unit,obstacles,stones,labelObstacles){
   const [{point:[ax,ay],size},{point:[bx,by]}]=ends;
   const length=Math.hypot(bx-ax,by-ay)/unit;
   if(!length)return;
@@ -959,33 +961,41 @@ function drawWarpstoneArrows(root,ends,actions,unit,obstacles){
   // of individual arrows. Each trip keeps its own lane, even on a return.
   const angle=Math.atan2(by-ay,bx-ax),cos=Math.cos(angle),sin=Math.sin(angle);
   const group=svg('g',{class:'warpstone-arrows','pointer-events':'none',transform:`translate(${ax} ${ay}) rotate(${angle*180/Math.PI}) scale(${unit})`});
-  const markers=obstacles.map(({point:[x,y],radius})=>({
+  const project=({point:[x,y],radius})=>({
     x:((x-ax)*cos+(y-ay)*sin)/unit,y:((y-ay)*cos-(x-ax)*sin)/unit,r:radius/unit
-  }));
+  });
+  // Half-width of a highlighted entrance perpendicular to this route.
+  const gateRadius=Math.hypot(12*sin,17*cos)*size;
+  const gates=stones.filter(s=>s.number!==ends[0].number).map(s=>project({point:s.point,radius:gateRadius}));
+  const markers=obstacles.map(project);
+  markers.push(...gates);
   const gap=Math.min(16,Math.min(64,length*.35)/Math.max(1,actions.length-1));
   const padding=Math.min(length*.28,18*size/unit+9);
   const span=length-2*padding,head=Math.min(14,span*.48);
   for(const [i,action] of actions.entries()){
     const lane=(i-(actions.length-1)/2)*gap*(action.end?-1:1);
-    const y=lane*.75,curve=lane*1.25;
-    const tip=warpstoneArrowTip(markers,{length,padding,head,y,reverse:action.end});
-    const base=tip-head*.65,mid=(padding+base)/2;
+    const tip=warpstoneArrowTip(markers,{length,padding,exitPadding:17*size/unit+3,head,y:lane*.75,reverse:action.end});
+    const path=warpstoneArrowPath(gates,{length,padding,head,lane,reverse:action.end,tip});
+    const {start,sy,mid,cy,base,ey}=path;
+    const toMap=action.end
+      ?(x,y)=>[bx-(x*cos-y*sin)*unit,by-(x*sin+y*cos)*unit]
+      :(x,y)=>[ax+(x*cos-y*sin)*unit,ay+(x*sin+y*cos)*unit];
+    addWarpstoneLabelObstacles(labelObstacles,path,head,toMap,unit);
     const arrow=svg('g',{class:'warpstone-route-arrow','data-action-id':action.id,color:colorAtPull(action.at),
       transform:action.end?`translate(${length} 0) rotate(180)`:''});
-    const shaft={d:`M ${padding} ${y} Q ${mid} ${curve} ${base} ${y}`,fill:'none','stroke-dasharray':'7 6','stroke-linecap':'round'};
+    const shaft={d:`M ${start} ${sy} Q ${mid} ${cy} ${base} ${ey}`,fill:'none','stroke-dasharray':'7 6','stroke-linecap':'round'};
     arrow.append(svg('path',{...shaft,class:'route-arrow-shadow'}),
       svg('path',{...shaft,class:'warpstone-shaft',stroke:'currentColor','stroke-width':3}),
-      routeArrowhead(tip,y,Math.atan2(y-curve,tip-mid),head));
+      routeArrowhead(tip,ey,path.angle,head));
     group.append(arrow);
   }
   // Keep the numbers readable where an arrow crosses a different pair.
   root.prepend(group);
 }
-function renderWarpstones(stones,unit,visible,radius){
+function renderWarpstones(stones,unit,obstacles,labelObstacles){
   const root=$('#warpstone-markers');root.replaceChildren();
   if(!stones.length)return;
   const passages=routeArrows.checked?Map.groupBy(routeActions(route).filter(a=>a.kind==='warpstone'),a=>a.pair):new Map();
-  const obstacles=passages.size?visible.map(p=>({point:markerCoordinates(p),radius:radius*enemyMarkerScale(enemies.get(p.id))})):[];
   for(const [number,ends] of Map.groupBy(stones,stone=>stone.number)){
     const color=ends[0].color;
     const pair=svg('g',{class:'warpstone-pair','data-color':color,'pointer-events':'none'});
@@ -996,7 +1006,7 @@ function renderWarpstones(stones,unit,visible,radius){
     }
     pair.append(glow);
     if(ends.length===2&&passages.has(number)){
-      drawWarpstoneArrows(root,ends,passages.get(number),unit,obstacles);
+      drawWarpstoneArrows(root,ends,passages.get(number),unit,obstacles,stones,labelObstacles);
     }else if(ends.length===2){
       const [{point:[x1,y1]},{point:[x2,y2]}]=ends;
       pair.append(svg('line',{class:'warpstone-link',x1,y1,x2,y2,'vector-effect':'non-scaling-stroke'}));
@@ -1044,10 +1054,12 @@ function resizeMapMarkers(){
   const factor=mapMarkerRadius(unit)/renderedMarkerRadius;
   if(factor===markerScaleFactor)return;
   markerScaleFactor=factor;
-  // Scale each existing portrait and its rings about its frozen map position.
-  // One transform per group avoids rebuilding SVG nodes or running the solver.
-  for(const {group,x,y} of markerScaleTargets){
-    group.setAttribute('transform',`matrix(${factor} 0 0 ${factor} ${x*(1-factor)} ${y*(1-factor)})`);
+  // Portraits scale around their map points. Pull labels keep the same
+  // pixel size and offset from the pull center as in the full layout.
+  for(const {group,x,y,label} of markerScaleTargets){
+    const ratio=label?unit/label.lastUnit:factor;
+    if(label)label.preview=[x+(label.last[0]-x)*ratio,y+(label.last[1]-y)*ratio];
+    group.setAttribute('transform',`matrix(${ratio} 0 0 ${ratio} ${x*(1-ratio)} ${y*(1-ratio)})`);
   }
 }
 function updateMarkerGeometry(cached,x,y,r,unit){
@@ -1113,7 +1125,9 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
   if(zoomOnly)resizeMapStart(unit);
   else{renderMapStart(unit);renderBloodTowers();}
   if(!zoomOnly)renderCampfires();
-  if(!zoomOnly||warpstones.length)renderWarpstones(warpstones,unit,visible,radius);
+  const labelObstacles=[],labels=[];
+  const discs=owners.size||warpstones.length?visible.map(p=>({point:markerCoordinates(p),radius:radius*enemyMarkerScale(enemies.get(p.id))})):[];
+  if(!zoomOnly||warpstones.length)renderWarpstones(warpstones,unit,discs,labelObstacles);
   let trailRoot=$('#log-movement');
   if(!trailRoot){trailRoot=svg('g',{id:'log-movement','pointer-events':'none','aria-label':'Approximate party movement'});$('#markers').before(trailRoot);}
   if(!zoomOnly)trailRoot.replaceChildren();
@@ -1136,20 +1150,7 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
     const g=svg('g',{'data-pull-outline':pull.id,'pointer-events':'none'});
     g.append(svg('polygon',{points:hull.map(p=>p.join(',')).join(' '),fill:pull.color,'fill-opacity':selected?.28:.2,stroke:pull.color,'stroke-width':selected?3.5:2.5,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'}));
     $('#pull-outlines').append(g);
-    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-    const singlePack=new Set(pull.enemies.map(id=>positions.get(id)?.packId).filter(Boolean)).size===1;
-    const right=Math.max(...xs)+padding+15*unit;
-    const labelX=singlePack?(right+11*unit>view.x+view.w?Math.min(...xs)-padding-15*unit:right):(Math.min(...xs)+Math.max(...xs))/2;
-    const badge=pullShadowTimeline[i]?.spawns?[18*unit,-9*unit]:null;
-    const [x,y]=pullLabelPosition(labelX,(Math.min(...ys)+Math.max(...ys))/2,warpstones,unit,badge);
-    const label=svg('g',{'data-pull-label':pull.id});
-    label.append(svg('circle',{cx:x,cy:y,r:11*unit,fill:pull.color,stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),svg('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':12*unit,'font-weight':700,fill:'#fff'},i+1));
-    if(badge){
-      const iconX=x+badge[0],iconY=y+badge[1],iconRadius=11*.9*unit;
-      const icon=svg('image',{href:'images/modifiers/shadow-lord.avif',x:iconX-iconRadius,y:iconY-iconRadius,width:iconRadius*2,height:iconRadius*2,'clip-path':'url(#mob-portrait-clip)','aria-label':`Shadow Lord ×${pullShadowTimeline[i].spawns}`});
-      icon.append(svg('title',{},`Shadow Lord ×${pullShadowTimeline[i].spawns}`));label.append(svg('circle',{cx:iconX,cy:iconY,r:iconRadius,fill:'#111820',stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),icon);
-    }
-    $('#pull-labels').append(label);
+    labels.push({pull,area:pullLabelArea(hull),number:i+1,spawns:pullShadowTimeline[i]?.spawns});
   }
   const visiblePacks=new Set(visible.map(p=>p.packId));
   if(!reuseMarkers)for(const {packId,points} of mapPatrols(currentPositions().filter(p=>visiblePacks.has(p.packId)),mapLayer)){
@@ -1280,10 +1281,63 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
   }
   for(const d of [...route.drawings,...route.markers.map(markerAnnotation)]){
     const projected=drawingOnMap(drag?.edit?.id===d.id?drag.edit:d,mapLayer,dungeon);
-    if(projected)drawAnnotation(projected,drawings,unit,warpstones,shrouds.get(d.id));
+    if(projected)drawAnnotation(projected,drawings,unit,warpstones,shrouds.get(d.id),labelObstacles);
   }
+  if(labels.length)renderPullLabels(labels,unit,discs,warpstones,labelObstacles);
+  else pullLabelAnchors.clear();
   highlightAction($('#pulls .route-action:hover, #pulls .route-action:focus-visible'));
   renderDraft();cursorUI?.refresh();
+}
+function renderPullLabels(labels,unit,discs,warpstones,obstacles){
+  const radius=(pullLabelRadius-1)*unit,clearance=(pullLabelRadius+2)*unit;
+  for(const {point:[x1,y1],radius:r} of discs)obstacles.push({x1,y1,r:r+3*unit+clearance});
+  for(const {point:[x1,y1],size} of warpstones)obstacles.push({x1,y1,r:12*size+clearance,ry:17*size+clearance});
+  if(startMarker)obstacles.push({x1:startMarker.x,y1:startMarker.y,r:29*unit});
+  for(const {point:[x1,y1]} of mapCampfires(dungeon,mapLayer))obstacles.push({x1,y1,r:mapLayer.width*8/1400+14*unit});
+  const areas=labels.map(label=>label.area),nextAnchors=new Map();
+  for(const {pull,area,number,spawns} of labels){
+    const badge=spawns?[18*unit,-9*unit]:null;
+    // Keep the offset from the center in screen pixels. As the contour
+    // expands, a number on its rim can slide inside on the same side.
+    const saved=pullLabelAnchors.get(pull.id),{cx,cy}=area;
+    const reuse=saved&&saved.spawns===spawns&&
+      saved.ids.length===pull.enemies.length&&saved.ids.every((id,i)=>id===pull.enemies[i]);
+    const anchor=reuse?[cx+saved.home.dx*unit,cy+saved.home.dy*unit]:null;
+    const previous=reuse?saved.last:null;
+    const zoomStep=reuse?Math.abs(saved.lastUnit/unit-1):0;
+    const [x,y]=pullLabelPosition(area,{unit,obstacles,badge,view,areas,anchor,previous,zoomStep});
+    // A pull edited while zoomed in reaches its first overview gradually.
+    // Carry the current spot out with it instead of searching on every tick.
+    const home=reuse&&unit<=saved.home.unit*1.000001?saved.home:
+      {unit,dx:(x-cx)/unit,dy:(y-cy)/unit};
+    const state={home,spawns,ids:pull.enemies,last:[x,y],lastUnit:unit};
+    nextAnchors.set(pull.id,state);
+    obstacles.push({x1:x,y1:y,r:pullLabelRadius*unit+clearance});
+    const label=svg('g',{'data-pull-label':pull.id});
+    // In a packed overview the only open spot can be outside the ring.
+    // Join the number to its own contour, under the circle.
+    const dx=x-cx,dy=y-cy,t=area.ray(dx,dy);
+    if(t<1&&(1-t)*Math.hypot(dx,dy)>radius){
+      label.append(svg('line',{x1:cx+dx*t,y1:cy+dy*t,x2:x,y2:y,stroke:pull.color,'stroke-width':2.5,'vector-effect':'non-scaling-stroke'}));
+    }
+    label.append(svg('circle',{cx:x,cy:y,r:radius,fill:pull.color,stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),svg('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':12*unit,'font-weight':700,fill:'#fff'},number));
+    if(badge){
+      const iconX=x+badge[0],iconY=y+badge[1],iconRadius=11*.9*unit;
+      obstacles.push({x1:iconX,y1:iconY,r:25*unit});
+      const icon=svg('image',{href:'images/modifiers/shadow-lord.avif',x:iconX-iconRadius,y:iconY-iconRadius,width:iconRadius*2,height:iconRadius*2,'clip-path':'url(#mob-portrait-clip)','aria-label':`Shadow Lord ×${spawns}`});
+      icon.append(svg('title',{},`Shadow Lord ×${spawns}`));label.append(svg('circle',{cx:iconX,cy:iconY,r:iconRadius,fill:'#111820',stroke:'#111820','stroke-width':2,'vector-effect':'non-scaling-stroke'}),icon);
+    }
+    markerScaleTargets.push({group:label,x:cx,y:cy,label:state});
+    $('#pull-labels').append(label);
+    // The full collision pass runs once after a pinch. Ease from the live
+    // preview to its corrected position without measuring the SVG again.
+    if(reuse&&saved.preview&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const [px,py]=saved.preview;
+      label.animate([{transform:`translate(${px-x}px,${py-y}px)`},{transform:'none'}],
+        {duration:160,easing:'ease-out'});
+    }
+  }
+  pullLabelAnchors=nextAnchors;
 }
 function positionRelicIcon(endpoint,x,y,unit){
   const frame=endpoint.querySelector('.relic-frame'),image=endpoint.querySelector('image');
@@ -1343,7 +1397,7 @@ function previewDrawingDrag(drawing){
     positionRelicIcon(handle,x,y,unit);
   }
 }
-function drawAnnotation(d,root,unit,warpstones,shroudIndex){
+function drawAnnotation(d,root,unit,warpstones,shroudIndex,labelObstacles){
   const color=relicColors[d.kind]||d.color;
   const isDraft=d.id==='draft',width=d.kind==='line'?(d.width||3):3;
   const g=svg('g',{'data-drawing':d.id,class:`annotation${drag?.edit?.id===d.id?' editing':''}`,...(!isDraft?{tabindex:0,role:'group','aria-label':d.kind==='line'?'Arrow':d.kind==='note'?'Note: '+d.text:d.kind==='invis'?'Shroud':d.kind}:{'pointer-events':'none'})});
@@ -1351,12 +1405,18 @@ function drawAnnotation(d,root,unit,warpstones,shroudIndex){
     if(!isDraft){g.setAttribute('data-endpoint','0');g.classList.add('annotation-handle');}
     const icon=markerIcon(d),symbol=markerSymbol(icon),number=numberedAnnotations(route).findIndex(item=>item.id===d.id)+1;
     const [x,y]=d.points[0],radius=Math.max(12,5+String(number).length*3)*unit;
+    labelObstacles?.push({x1:x,y1:y,r:radius+16*unit});
     g.append(svg('circle',{cx:x,cy:y,r:radius+unit,fill:'none',stroke:'#ffffff','stroke-opacity':.65,'stroke-width':1,'vector-effect':'non-scaling-stroke'}),svg('circle',{cx:x,cy:y,r:radius,fill:color==='#000000'?'#e4e7ea':'#11171b',stroke:color,'stroke-width':2,'vector-effect':'non-scaling-stroke'}));
     if(symbol?.path)g.append(svg('path',{d:symbol.path,transform:`translate(${x-8*unit} ${y-8*unit}) scale(${16*unit/24})`,fill:symbol.stroke?'none':color,'fill-rule':symbol.fillRule||'nonzero',...(symbol.stroke?{stroke:color,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}:{})}));
     else g.append(svg('text',{x,y:y+4*unit,'text-anchor':'middle','font-size':12*unit,'font-weight':700,fill:color},icon==='number'?number:legacyMarkerGlyph(icon)));
     const text=d.text||d.label||'';if(text.trim())g.append(svg('title',{},text));
   }else{
     const handles=d.kind==='invis'&&!isDraft?shroudHandles(d.points,warpstones,unit):d.points;
+    if(labelObstacles&&relicIcons[d.kind]){
+      for(const [x1,y1] of handles)labelObstacles.push({x1,y1,r:29*unit});
+      const [[x1,y1],[x2,y2]]=handles;
+      labelObstacles.push({x1,y1,x2,y2,r:18*unit,length:Math.hypot(x2-x1,y2-y1)});
+    }
     const points=handles.map(p=>p.join(',')).join(' ');
     let arrowhead='none';
     if(d.kind==='line'&&d.points.length>=2){

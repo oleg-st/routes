@@ -51,7 +51,6 @@ try{
       const p=new DOMPoint(x,y).matrixTransform(node.getScreenCTM().inverse());return [p.x,p.y];
     },[x,y]);
     const near=(actual,expected,message)=>actual.forEach((n,i)=>assert.ok(Math.abs(n-expected[i])<.02,`${message}: ${actual} vs ${expected}`));
-    const selected=await page.locator('#markers .assigned-ring').count();
     const mob=await page.locator('#markers > g').evaluateAll(nodes=>{
       for(const node of nodes){
         if(node.querySelector('.boss-ring'))continue;
@@ -64,7 +63,7 @@ try{
     await hold(mob.x,mob.y);
     assert.equal(await page.getByRole('menuitemcheckbox',{name:'Chicken',exact:true}).isVisible(),true,'holding a mob opens its actions');
     await touch('touchEnd',[]);
-    assert.equal(await page.locator('#markers .assigned-ring').count(),selected,'releasing a hold does not assign the mob');
+    assert.equal(await page.locator('#markers .assigned-ring').count(),0,'releasing a hold does not assign the mob');
     await page.getByRole('menuitemcheckbox',{name:'Chicken',exact:true}).tap();
     assert.equal(await page.locator(`[data-placement="${mob.id}"] .chicken-ring`).count(),1,'the touch menu can make a chicken');
     await page.locator('#undo').click();
@@ -77,6 +76,12 @@ try{
     await touch('touchStart',[[1,mob.x,mob.y]]);await touch('touchStart',[[1,mob.x,mob.y],[2,mob.x+35,mob.y]]);await page.waitForTimeout(600);
     assert.equal(await page.locator('#enemy-menu').isHidden(),true,'a second finger cancels the menu hold');
     await touch('touchEnd',[]);await page.waitForTimeout(250);
+    await page.touchscreen.tap(mob.x,mob.y);
+    const selected=await page.locator('#markers .assigned-ring').count();
+    assert.ok(selected>0,'a tap creates a visible pull');
+    const label=page.locator('#pull-labels [data-pull-label] circle').first();
+    const labelSize=async()=> (await label.boundingBox()).width;
+    const initialSize=await labelSize();
     // Portal endpoints keep their drag gesture and also expose deletion on hold.
     await page.locator('[data-tool=portal]').tap();
     await page.touchscreen.tap(cx-55,cy);await page.touchscreen.tap(cx+55,cy);
@@ -100,6 +105,7 @@ try{
     for(const gap of [45,60,80]){
       await touch('touchMove',pair(gap));
       const current=await frozenMarker.evaluate(markerState);
+      assert.ok(Math.abs(await labelSize()-initialSize)<.02,'the pull number keeps its screen size during pinch');
       near(current.center,originalMarker.center,'icon center stays fixed while its size changes');
       assert.ok(Math.abs(current.radius-originalMarker.radius*Math.sqrt(initial.w/(await view()).w))<.01,'live icon size follows the regular zoom curve');
     }
@@ -162,6 +168,7 @@ try{
     assert.ok(Math.abs(distantStart.radius-overviewRadius)<.01,'flag uses its overview size at the zoom-out limit');
     await touch('touchEnd',[]);
     await page.waitForFunction(node=>!node.isConnected,startHandle);
+    assert.ok(Math.abs(await labelSize()-initialSize)<.02,'the pull number stays the same size after settling');
     assert.ok(Math.abs((await startState()).radius-distantStart.radius)<.01,'start flag size is stable after delayed layout');
     await page.locator('#add-pull').tap();
     const card=page.locator('.pull-card').first(),second=page.locator('.pull-card').nth(1);
