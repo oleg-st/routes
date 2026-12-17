@@ -92,7 +92,16 @@ function storageStatus({state,error}){
 }
 async function persist(){try{await (roomSession?.binding??logPreview?.binding??routeBinding)?.flush();}catch(error){toast('Unable to save: '+error.message);throw error;}}
 let lastWarpstone=null;
-function refreshRoute(options){lastWarpstone=null;route=routeDocument.snapshot();repairSelection();render(options);}
+function refreshRoute(options){
+  lastWarpstone=null;
+  const next=routeDocument.snapshot();
+  if(!next.pulls.some(p=>p.id===activePull)){
+    const index=Math.max(0,route.pulls.findIndex(p=>p.id===activePull));
+    activePull=next.pulls[index]?.id??next.pulls.at(-1)?.id??null;
+  }
+  route=next;
+  render(options);
+}
 // These local edits can change the pull tint, but not mob positions, portraits
 // or status badges. Imports, undo and modifier changes get a full render.
 const pullEdits=new Set(['assign-mobs','add-pull','move-pull','update-pull','delete-pull','move-entry',
@@ -111,7 +120,6 @@ function change(commands,{selectPull}={}){
 function undo(){if(canEdit()&&routeDocument.canUndo()){routeDocument.undo();refreshRoute();}}
 function redo(){if(canEdit()&&routeDocument.canRedo()){routeDocument.redo();refreshRoute();}}
 function run(action){return (...args)=>Promise.resolve().then(()=>action(...args)).catch(error=>toast(error.message));}
-function repairSelection(){if(!route.pulls.some(p=>p.id===activePull))activePull=route.pulls[0]?.id??null;}
 function active(){return route.pulls.find(p=>p.id===activePull)||route.pulls[0];}
 const stoneLabel=(pair,end)=>pair+(Number(end)===0?'A':'B');
 function warpstoneAt(marker){
@@ -1918,7 +1926,7 @@ function bind(){
         if(change(commands))$('#dialog').close();
       };return;
     }
-    if(action==='delete'){const commands=[{type:'delete-pull',pullId:id}];if(route.pulls.length===1)commands.push({type:'add-pull'});change(commands);}
+    if(action==='delete')change({type:'delete-pull',pullId:id});
     else moveRouteCard(card,cardIndex(card)+(action==='up'?-1:1));
   };
 

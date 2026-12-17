@@ -59,9 +59,25 @@ try{
       assert.ok(Math.max(...centers)-Math.min(...centers)<1,'Pull heading controls align vertically');
     }
     await page.setViewportSize({width:1440,height:1000});
+    const pulls=page.locator('.pull-card'),selectedPull=page.locator('.pull-card.selected');
+    await selectedPull.locator('.pull-delete').click();
+    assert.equal(await pulls.count(),0,'Deleting the only pull leaves the list empty');
+    await page.locator('#undo').click();
+    assert.equal(await selectedPull.count(),1);
     await page.locator('#add-pull').click();assert.ok(await save.isEnabled());
     await page.locator('#undo').click();assert.ok(await save.isDisabled());
     await page.locator('#redo').click();await page.locator('#add-pull').click();
+    const secondId=await pulls.nth(1).getAttribute('data-pull'),thirdId=await pulls.nth(2).getAttribute('data-pull');
+    await pulls.first().locator('.pull-delete').click();
+    assert.equal(await selectedPull.getAttribute('data-pull'),thirdId,'Deleting an earlier pull preserves the selection');
+    await page.locator('#undo').click();
+    await selectedPull.locator('.pull-delete').click();
+    assert.equal(await selectedPull.getAttribute('data-pull'),secondId,'Deleting the active third pull selects the second');
+    await page.locator('#undo').click();
+    await pulls.nth(1).locator('.pull-name').click();
+    await selectedPull.locator('.pull-delete').click();
+    assert.equal(await selectedPull.getAttribute('data-pull'),thirdId,'Deleting the active middle pull selects its successor');
+    await page.locator('#undo').click();
     await save.click();await page.waitForFunction(()=>document.querySelector('#save-route').disabled);assert.ok(await save.isDisabled());assert.ok(await remove.isVisible());
     await name.fill('Renamed');assert.ok(await save.isEnabled());
     await name.press('Tab');await page.locator('#undo').click();assert.ok(await save.isDisabled());
