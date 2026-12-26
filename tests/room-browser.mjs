@@ -313,6 +313,8 @@ async function checkRoomImports(host,guest,viewer,origin){
     assert.ok(await p.locator(button).isVisible());
     assert.equal(await p.locator(button).isEnabled(),p===host);
   }
+  // The guest also has a saved copy for this dungeon. Only the creator can switch routes.
+  for(const p of all)assert.equal(await p.locator('#route-picker').isVisible(),p===host);
   await guest.evaluate(value=>location.hash=value,hash);
   await guest.getByText(/Only the room creator can change the shared route/).waitFor();
   assert.equal(new URL(guest.url()).hash,roomHash);await shared(original);
@@ -332,7 +334,10 @@ async function checkRoomImports(host,guest,viewer,origin){
   await host.evaluate(value=>location.hash=value,hash);await shared('Imported route');
   await saveChoice(viewer,'discard');
   assert.ok(await guest.locator('#route-save-dialog').isHidden());
-  await openSaved(original,'discard');
+  await host.locator('#route-picker').click();
+  await host.locator('#route-picker-list [data-pick]').filter({hasText:original}).click();
+  await saveChoice(host,'discard');await shared(original);await discardCopies();
+  assert.ok(await host.locator('#route-picker-list').isHidden());
   await guest.locator('#route-name').fill('Temporary title');await guest.locator('#route-name').blur();
   await shared('Temporary title');await host.evaluate(value=>location.hash=value,hash);
   await saveChoice(host,'discard');await shared('Imported route');await discardCopies();

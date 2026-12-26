@@ -366,6 +366,7 @@ async function savedDocument(saved,options,packet){
 function selectDungeon(id,request={}){
   if(logPreview)return Promise.reject(new Error('Finish or cancel the log import first.'));
   if(roomTransition)return Promise.reject(new Error('Wait for the room to finish switching.'));
+  closeRoutePicker();
   // Hash navigation can arrive before the name field fires its change event.
   if(document.activeElement===$('#route-name'))$('#route-name').blur();
   if(roomSession)return selectRoomRoute(id,request);
@@ -778,6 +779,7 @@ let pullTooltipTimer,pullTooltipTouch=false;
 function hidePullTooltip(){clearTimeout(pullTooltipTimer);pullTooltipTouch=false;$('#pull-tooltip').hidden=true;}
 function deferHidePullTooltip(){clearTimeout(pullTooltipTimer);if(!pullTooltipTouch)pullTooltipTimer=setTimeout(hidePullTooltip,120);}
 function showPullTooltip(anchor,{touch=false}={}){
+  if(!$('#route-picker-list').hidden)return;
   const pull=route.pulls.find(p=>p.id===anchor.dataset.pull);if(!pull)return;
   clearTimeout(pullTooltipTimer);pullTooltipTouch=touch;hideChickenTooltip();hideHover();
   const members=pull.enemies.map(id=>positions.get(id)).filter(Boolean),rows=[],ordinary=new Map();
@@ -1619,6 +1621,9 @@ function updateSaveButton(){
   $('#save-route').disabled=!canEdit()||!changed;
   $('#delete-route').hidden=!saved;
   $('#save-route').title=changed?'Save changes to this browser’s library':saved?'No unsaved changes':'No changes to save';
+  const picker=$('#route-picker');
+  picker.hidden=!canLoadRoute()||!store.saved.some(r=>r.dungeonId===dungeon.id);
+  if(picker.hidden)closeRoutePicker();
 }
 async function saveNamed(){
   if(!canEdit())return;
@@ -1626,32 +1631,148 @@ async function saveNamed(){
   const saved=structuredClone(route);await persist();await saveToLibrary(saved);
   toast('Route saved to this browser’s library.');
 }
-async function removeSavedRoute(i){
-  if(i<0||!canEdit())return;
-  const removed=store.saved[i];await routeStorage.removeBookmark(removed.id);store.saved.splice(i,1);updateSaveButton();
+async function removeSavedRoute(id,libraryView){
+  const removed=store.saved.find(r=>r.id===id);
+  if(!removed||!canEdit())return;
+  await routeStorage.removeBookmark(id);
+  store.saved=store.saved.filter(r=>r.id!==id);updateSaveButton();
   showDialog('Route removed from the library',`<p>${esc(removed.name)}</p><button id="restore-saved" class="primary">Restore route</button>`);
-  $('#restore-saved').onclick=run(async()=>{await routeStorage.saveBookmark(removed);store.saved.splice(i,0,removed);updateSaveButton();if(canLoadRoute())showLibrary();else $('#dialog').close();});
+  const restore=$('#restore-saved');
+  restore.onclick=run(async()=>{
+    restore.disabled=true;
+    try{await routeStorage.saveBookmark(removed);}finally{restore.disabled=false;}
+    store.saved.push(removed);updateSaveButton();
+    if(canLoadRoute())showLibrary(libraryView);else $('#dialog').close();
+  });
 }
 function showRouteDialog(title,html){
   const notice=roomSession?'<p>Opening a route changes it for everyone in the room. Each participant can choose whether to save the previous route in their own library.</p>':'';
   showDialog(title,notice+html);
 }
-function showLibrary(){
+const libraryOrder=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+function sortedBookmarks(dungeonId){
+  return store.saved.filter(r=>r.dungeonId===dungeonId).sort((a,b)=>libraryOrder.compare(a.name,b.name)||a.id.localeCompare(b.id));
+}
+function bookmarkLabel(r){
+  return `<span class="bookmark-label"><strong>${esc(r.name)}</strong><small>${r.pulls.length} ${r.pulls.length===1?'pull':'pulls'}${r.shadow?' · Shadow Lord':''}</small></span>`;
+}
+function openSavedRoute(id){
+  const saved=store.saved.find(r=>r.id===id);
+  if(!saved||!canLoadRoute())return false;
+  return selectDungeon(saved.dungeonId,{bookmarkId:saved.id});
+}
+function showLibrary({query='',expanded}={}){
   if(!canLoadRoute())return;
-  const items=store.saved.map((r,i)=>{
-    const current=roomSession&&r===bookmarkFor(route.id);
-    return `<div class="library-item"><div><strong>${esc(r.name)}</strong><small>${esc(data.dungeons.find(d=>d.id===r.dungeonId)?.name)} · ${r.pulls.length} pulls${r.shadow?' · Shadow Lord':''}</small></div>
-      <div><button data-load="${i}" ${current?'disabled':''}>${current?'Current':'Open'}</button><button data-remove="${i}" aria-label="Delete saved route">×</button></div></div>`;
-  }).join('');
-  showRouteDialog('Saved routes',items?'<p id="library-error" role="alert" hidden></p>'+items:'<p class="empty-library">Your saved routes will appear here.<br>Click “Save route” below the pull list.</p>');
-  $$('[data-load]').forEach(b=>b.onclick=async()=>{
-    const r=store.saved[Number(b.dataset.load)],error=$('#library-error');
-    error.hidden=true;b.disabled=true;
-    try{if(await selectDungeon(r.dungeonId,{bookmarkId:r.id}))$('#dialog').close();}
-    catch(reason){error.textContent=reason.message;error.hidden=false;}
-    finally{b.disabled=false;}
+  if(!store.saved.length){
+    showRouteDialog('Saved routes','<p class="empty-library">Your saved routes will appear here.<br>Click “Save” below the pull list.</p>');
+    return;
+  }
+  showRouteDialog('Saved routes',`
+    <label class="library-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="library-search" type="search" aria-label="Search routes or dungeons" placeholder="Search routes or dungeons…">
+    </label>
+    <p id="library-error" role="alert" hidden></p>
+    <div id="library-list"></div>`);
+  $('#dialog-title').insertAdjacentHTML('beforeend',' <small id="library-count" role="status"></small>');
+  const search=$('#library-search'),list=$('#library-list'),error=$('#library-error');
+  const expandedDungeons=()=>new Set($$('.library-group[open]').map(group=>group.dataset.dungeon));
+  function item(r,current){
+    const action=current?'Current':'Open';
+    return `<div class="library-item">${bookmarkLabel(r)}
+      <div><button data-load="${esc(r.id)}" ${current?'disabled':''} aria-label="${action} ${esc(r.name)}">${action}</button>
+      <button data-remove="${esc(r.id)}" aria-label="Delete saved route ${esc(r.name)}" title="Delete saved route">×</button></div></div>`;
+  }
+  function renderGroups(openGroups){
+    const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const current=roomSession&&bookmarkFor(route.id);
+    const groups=[...new Set(store.saved.map(r=>r.dungeonId))].map(id=>({
+      id,name:data.dungeons.find(d=>d.id===id)?.name??'Unknown dungeon',current:id===dungeon.id
+    })).sort((a,b)=>Number(b.current)-Number(a.current)||libraryOrder.compare(a.name,b.name));
+    let count=0;
+    list.style.setProperty('--saved-count',store.saved.length);
+    list.innerHTML=groups.map(group=>{
+      const routes=sortedBookmarks(group.id).filter(r=>{
+        const label=(group.name+' '+r.name).toLowerCase();
+        return terms.every(term=>label.includes(term));
+      });
+      if(!routes.length)return '';
+      count+=routes.length;
+      const open=openGroups?.has(group.id)??(terms.length>0||group.current||groups.length===1);
+      return `<details class="library-group" data-dungeon="${esc(group.id)}" ${open?'open':''}>
+        <summary><span>${esc(group.name)}</span>${group.current?'<small>Current dungeon</small>':''}<span class="library-total">${routes.length}</span></summary>
+        ${routes.map(r=>item(r,r===current)).join('')}</details>`;
+    }).join('')||'<p class="empty-library">No matching routes</p>';
+    $('#library-count').textContent=terms.length?`${count} / ${store.saved.length}`:store.saved.length;
+    list.scrollTop=0;
+  }
+  search.value=query;
+  renderGroups(expanded);
+  search.oninput=()=>renderGroups();
+  if(matchMedia('(pointer:fine)').matches)search.focus();
+  list.onclick=async e=>{
+    const button=e.target.closest('button');
+    if(!button||!canLoadRoute())return;
+    error.hidden=true;button.disabled=true;
+    try{
+      if(button.dataset.remove){
+        await removeSavedRoute(button.dataset.remove,{query:search.value,expanded:expandedDungeons()});
+      }else if(await openSavedRoute(button.dataset.load))$('#dialog').close();
+    }catch(reason){error.textContent=reason.message;error.hidden=false;}
+    finally{
+      button.disabled=false;
+      // The destination draft may have been saved before the second prompt was cancelled.
+      if(button.dataset.load&&list.isConnected&&$('#dialog').open){
+        const top=list.scrollTop;
+        renderGroups(expandedDungeons());
+        list.scrollTop=top;
+      }
+    }
+  };
+}
+function closeRoutePicker(){
+  const list=$('#route-picker-list');
+  if(list.hidden)return;
+  list.hidden=true;
+  list.replaceChildren();
+  $('#route-picker').setAttribute('aria-expanded','false');
+}
+function bindRoutePicker(){
+  const toggle=$('#route-picker'),list=$('#route-picker-list');
+  toggle.onclick=()=>{
+    if(!list.hidden)return closeRoutePicker();
+    if(!canLoadRoute())return;
+    const routes=sortedBookmarks(dungeon.id),current=bookmarkFor(route.id);
+    if(!routes.length)return;
+    list.innerHTML=`<div class="picker-heading">${esc(dungeon.name)}<span>${routes.length} ${routes.length===1?'route':'routes'}</span></div>
+      ${roomSession?'<small class="picker-notice">Opening a route changes it for everyone in the room.</small>':''}
+      <div class="picker-options">${routes.map(r=>`<button data-pick="${esc(r.id)}" ${r===current?'aria-current="true"':''}>${bookmarkLabel(r)}${r===current?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}</div>
+      <button id="route-picker-all">All saved routes (${store.saved.length}) <span aria-hidden="true">›</span></button>`;
+    hidePullTooltip();
+    list.hidden=false;toggle.setAttribute('aria-expanded','true');
+    list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+  };
+  list.onclick=run(async e=>{
+    const button=e.target.closest('button');
+    if(!button)return;
+    closeRoutePicker();toggle.focus({preventScroll:true});
+    if(button.id==='route-picker-all')showLibrary();
+    else if(!button.hasAttribute('aria-current')||!roomSession&&hasRouteChanges(route,bookmarkFor(route.id)))await openSavedRoute(button.dataset.pick);
   });
-  $$('[data-remove]').forEach(b=>b.onclick=run(()=>removeSavedRoute(Number(b.dataset.remove))));
+  for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+    if(!list.hidden&&!e.target.closest('#route-picker,#route-picker-list'))closeRoutePicker();
+  });
+  $('.route-title').onkeydown=e=>{
+    if(list.hidden)return;
+    e.stopPropagation();
+    if(e.key==='Escape'){e.preventDefault();closeRoutePicker();toggle.focus();}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const buttons=$$('#route-picker-list button'),index=buttons.indexOf(document.activeElement);
+      const next=e.key==='ArrowDown'?index+1:index-1;
+      buttons[next<0?buttons.length-1:next%buttons.length].focus();
+    }
+  };
 }
 async function copyRouteText(text,title,message){
   try{await navigator.clipboard.writeText(text);toast(message);return;}catch{}
@@ -1914,6 +2035,7 @@ function bind(){
   };
   try{$('#show-hp').checked=localStorage.getItem('fellowship-show-hp')==='true';}catch{}
   $('#show-hp').onchange=()=>{try{localStorage.setItem('fellowship-show-hp',String($('#show-hp').checked));}catch{}renderMap();};
+  bindRoutePicker();
   $('#route-name').oninput=updateSaveButton;
   $('#route-name').onchange=e=>change({type:'set-meta',patch:{name:e.target.value.trim()||route.name}});
   $('#shadow').onclick=()=>change({type:'set-meta',patch:{shadow:!route.shadow}});
@@ -1926,11 +2048,11 @@ function bind(){
     for(const event of ['pointerenter','pointerleave','focus','blur'])button.addEventListener(event,renderModifierHighlight);
   }
   $('#help').onclick=showHelp;$('#close-dialog').onclick=()=>$('#dialog').close();
-  $('#add-pull').onclick=addPull;$('#undo').onclick=undo;$('#redo').onclick=redo;$('#save-route').onclick=run(saveNamed);$('#library').onclick=showLibrary;$('#export').onclick=exportRoute;
+  $('#add-pull').onclick=addPull;$('#undo').onclick=undo;$('#redo').onclick=redo;$('#save-route').onclick=run(saveNamed);$('#library').onclick=()=>showLibrary();$('#export').onclick=exportRoute;
   $('#import').onclick=showImport;$('#share').onclick=shareRoute;
   $('#import-log-button').onclick=()=>logImportUI.open();
   window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#room='))openRoomHash();else importRouteHash();});
-  $('#delete-route').onclick=run(()=>removeSavedRoute(store.saved.indexOf(bookmarkFor(route.id))));
+  $('#delete-route').onclick=run(()=>removeSavedRoute(bookmarkFor(route.id)?.id));
   $('#clear-route').onclick=()=>{drag=null;draft=[];hideHover();$('#enemy-menu').hidden=true;$('#inspector').hidden=true;inspected=null;$('#map').classList.remove('dragging');closeArrowOptions();const commands=[{type:'clear-route'}];if(route.difficulty===undefined){const preset=newRoute(dungeon,data.manifest.buildId);applyModifierPresets(preset,dungeon,data['modifier-placements']);commands.push(...['empowered','ghorn','witch'].map(kind=>({type:'set-modifier',kind,patch:preset.modifiers[kind]})));}change(commands);setTool('select',{cancel:true});toast('Route cleared. Undo to restore it.');};
   $('#new-route').onclick=run(async()=>{if(canEdit()&&!roomSession&&await selectDungeon(dungeon.id,{fresh:true}))toast('New route created.');});
   $('#layers').onclick=()=>setDisplayOptions($('#layers-panel').hidden);

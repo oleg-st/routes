@@ -20,6 +20,8 @@ try{
     assert.match(await page.locator('#dialog').innerText(),/Ghorn and Witch contribute/);
     await page.locator('#close-dialog').click();
     const save=page.locator('#save-route'),remove=page.locator('#delete-route'),name=page.locator('#route-name');
+    const picker=page.locator('#route-picker'),options=page.locator('#route-picker-list [data-pick]');
+    assert.ok(await picker.isHidden(),'No quick picker without saved routes');
     assert.equal(await name.inputValue(),'Route 1');assert.ok(await save.isDisabled());assert.ok(await remove.isHidden());
     const marker=page.locator('#markers > g[data-placement]').first(),mobId=await marker.getAttribute('data-placement');
     const mob=()=>page.locator(`#markers > g[data-placement="${mobId}"]`);
@@ -205,7 +207,88 @@ try{
     await openRoute('Updated');await restored('Updated','3');
     await page.locator('#library').click();
     assert.deepEqual((await page.locator('.library-item strong').allTextContents()).sort(),['Route 1','Updated']);
+    await page.locator('#close-dialog').click();
+
+    // Save in reverse numeric order on a dungeon that sorts after the first one.
+    await dungeon.selectOption('Level.ID.ElfMines');
+    await page.waitForFunction(()=>document.querySelector('#route-name').value==='Temporary draft');
+    await name.fill('Variant 10');await save.click();
+    await page.waitForFunction(()=>document.querySelector('#save-route').disabled);
+    await page.locator('#new-route').click();
+    await page.waitForFunction(()=>document.querySelector('#route-name').value!=='Variant 10');
+    await name.fill('Variant 2');await save.click();
+    await page.waitForFunction(()=>document.querySelector('#save-route').disabled);
+
+    await picker.click();
+    assert.equal(await options.count(),2,'The picker only lists this dungeon');
+    assert.match(await options.first().textContent(),/Variant 2/);
+    assert.match(await options.last().textContent(),/Variant 10/);
+    assert.equal(await options.first().getAttribute('aria-current'),'true');
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await options.first().evaluate(b=>b===document.activeElement));
+    await page.keyboard.press('Escape');
+    assert.equal(await picker.getAttribute('aria-expanded'),'false');
+    assert.ok(await picker.evaluate(b=>b===document.activeElement));
+    await picker.click();
+    await page.locator('#route-picker-all').click();
+    assert.ok(await page.locator('#route-picker-list').isHidden());
+    const groups=page.locator('.library-group'),search=page.locator('#library-search');
+    const visibleTitles=()=>page.locator('.library-item:visible strong').allTextContents();
+    assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(group=>group.open)),[true,false]);
+    assert.match(await groups.first().locator('summary').textContent(),/Godfall Quarry/);
+    assert.deepEqual(await visibleTitles(),['Variant 2','Variant 10']);
+    const searchTop=(await search.boundingBox()).y;
+    await groups.last().locator('summary').click();
+    assert.deepEqual(await visibleTitles(),['Variant 2','Variant 10','Route 1','Updated']);
+    await groups.last().locator('summary').click();
+    await search.fill('ciTH');
+    assert.deepEqual(await visibleTitles(),['Route 1','Updated']);
+    await search.fill('ciTH  vARiant');
+    assert.deepEqual(await visibleTitles(),[]);
+    assert.equal(await page.locator('#library-count').textContent(),'0 / 4');
+    assert.equal((await search.boundingBox()).y,searchTop,'Filtering should keep the search field in place');
+    await search.fill('variant 10');
+    assert.deepEqual(await visibleTitles(),['Variant 10']);
+    await page.locator('.library-item:visible [data-remove]').click();
+    await page.locator('#restore-saved').waitFor();
+    assert.match(await page.locator('#dialog-content').textContent(),/Variant 10/,'Delete uses the filtered route identity');
+    await page.locator('#restore-saved').click();await search.waitFor();
+    assert.equal(await search.inputValue(),'variant 10');
+    assert.deepEqual(await visibleTitles(),['Variant 10']);
+    await page.locator('#close-dialog').click();
+
+    await page.locator('#add-pull').click();
+    const pickTen=options.filter({hasText:'Variant 10'});
+    await picker.click();await pickTen.click();await page.locator('#route-save-cancel').click();
+    assert.equal(await name.inputValue(),'Variant 2');assert.ok(await save.isEnabled());
+    if(await pickTen.isHidden())await picker.click();
+    await pickTen.click();await page.locator('#route-save-discard').click();
+    await restored('Variant 10','2');
+    await picker.click();await options.filter({hasText:'Variant 2'}).click();await restored('Variant 2','1');
+    await page.locator('#library').click();await search.fill('ciTH  UPda');
+    assert.deepEqual(await visibleTitles(),['Updated']);
+    await page.locator('.library-item:visible [data-load]').click();await restored('Updated','3');
+    assert.equal(await dungeon.inputValue(),original);
+
+    // Reopening the current solo bookmark can discard changes to its working copy.
+    await page.locator('#add-pull').click();await picker.click();
+    await page.locator('[data-pick][aria-current=true]').click();
+    await page.locator('#route-save-discard').click();
+    await page.waitForFunction(()=>document.querySelector('#pull-count').textContent==='3');
+    await restored('Updated','3');
+
+    // Saving a destination draft takes effect even if the second prompt is cancelled.
+    await name.fill('Renamed draft');await name.blur();
+    await dungeon.selectOption('Level.ID.ElfMines');await restored('Variant 2','1');
+    await page.locator('#add-pull').click();
+    await page.locator('#library').click();await search.fill('ciTH');
+    await page.locator('.library-item').filter({hasText:'Route 1'}).locator('[data-load]').click();
+    await page.locator('#route-save-confirm').click();
+    await page.locator('#route-save-cancel').click();
+    await page.getByText('Renamed draft',{exact:true}).waitFor();
+    assert.deepEqual(await visibleTitles(),['Renamed draft','Route 1']);
+    assert.equal(await name.inputValue(),'Variant 2');assert.ok(await save.isEnabled());
     assert.deepEqual(errors,[]);await context.close();
   }
-  console.log('Route UI checks passed in server and local modes: layout, naming, save state, clear/undo/reload, deletion/restore, save/discard/cancel.');
+  console.log('Route UI checks passed in server and local modes: layout, naming, save state, clear/undo/reload, deletion/restore, library search, quick switching, save/discard/cancel.');
 }finally{await browser?.close();server.kill();}

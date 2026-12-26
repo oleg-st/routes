@@ -70,7 +70,13 @@
   </section>
   <aside class="sidebar" aria-label="Route pulls">
     <button id="storage-status" class="text-button" role="status" aria-live="polite">Opening storage…</button>
-    <input id="route-name" class="route-name" aria-label="Route name" maxlength="200" value="Route 1">
+    <div class="route-title">
+      <input id="route-name" class="route-name" aria-label="Route name" maxlength="200" value="Route 1">
+      <button id="route-picker" hidden aria-label="Saved routes for this dungeon" title="Saved routes for this dungeon" aria-controls="route-picker-list" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+      </button>
+      <div id="route-picker-list" role="group" aria-label="Saved routes for this dungeon" hidden></div>
+    </div>
     <section class="progress-card"><div class="progress-heading"><span>Route progress</span><strong id="total-percent">0.00<span>%</span></strong></div><div class="progress-track"><div id="progress-fill"></div></div><div class="score-row"><span id="total-score">0 / 0 points</span><span id="score-remaining"></span></div><div id="route-health" aria-live="polite"></div></section>
     <div class="pull-list-heading"><span class="eyebrow">PULLS <span id="pull-count">1</span></span><div><button id="add-pull" class="add-pull" title="Add pull · N">＋ Pull</button><button id="undo" class="square" title="Undo · Ctrl+Z" aria-label="Undo">↶</button><button id="redo" class="square" title="Redo · Ctrl+Y" aria-label="Redo">↷</button></div></div>
     <div id="pulls" class="pulls"></div>
@@ -79,7 +85,7 @@
   <div id="pull-tooltip" class="tooltip pull-tooltip" role="dialog" aria-label="Pull composition" hidden></div>
   <div id="chicken-tooltip" class="tooltip chicken-tooltip" role="dialog" aria-label="Chicken mobs" hidden></div>
 </main>
-<dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title"></h2><button id="close-dialog" class="square" aria-label="Close">×</button></div><div id="dialog-content"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title"></h2><button id="close-dialog" class="square" aria-label="Close">×</button></div><div id="dialog-content"></div></dialog>
 <dialog id="route-save-dialog" aria-labelledby="route-save-title" aria-describedby="route-save-message">
   <form method="dialog">
     <div class="dialog-heading"><h2 id="route-save-title"></h2></div>
