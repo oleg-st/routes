@@ -2,6 +2,36 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
+import {enemyMarkerRadius,enemyMarkerScale} from '../data/enemy-marker-sizes.js';
+
+// Playwright's SVG bounding box includes the stroke, which scales separately.
+const diameterOf=ring=>ring.evaluate(node=>node.getBoundingClientRect().width);
+
+async function checkMarkerScale(page){
+  const original=page.viewportSize(),slider=page.locator('#marker-size'),initial=await slider.inputValue();
+  const boss=page.locator('#markers .boss-ring').first();
+  const fullSize=2*enemyMarkerRadius(Number(initial),1)*enemyMarkerScale({isBoss:true});
+  const check=async(width,height)=>{
+    await page.setViewportSize({width,height});
+    // Let ResizeObserver update the markers before measuring the fitted artwork.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const fit=(await page.locator('#map-image').boundingBox()).width;
+    const ratio=Math.max(1/3,Math.min(1,fit/2250));
+    const expected=fullSize*ratio;
+    const diameter=await diameterOf(boss);
+    assert.ok(Math.abs(diameter-expected)<.01,`boss diameter at ${width}×${height}: ${diameter} vs ${expected}`);
+    const stroke=await boss.evaluate(node=>parseFloat(getComputedStyle(node).strokeWidth));
+    assert.ok(Math.abs(stroke-1.5*Math.max(.5,ratio))<.01,'rings scale down with portraits but stay visible');
+    return diameter;
+  };
+  for(const width of [2560,3440])assert.ok(Math.abs(await check(width,1440)-fullSize)<.01,'large displays retain the original diameter');
+  const fhd=await check(1920,1080),scaled=await check(1536,864),short=await check(1920,640);
+  assert.ok(short<scaled&&scaled<fhd&&fhd<fullSize,'both available width and height limit the overview size');
+  await slider.evaluate(node=>{node.value=node.max;node.dispatchEvent(new Event('input'));});
+  assert.ok(await diameterOf(boss)>short,'manual sizing still works on a height-limited map');
+  await slider.evaluate((node,value)=>{node.value=value;node.dispatchEvent(new Event('input'));},initial);
+  await check(original.width,original.height);
+}
 
 const server=spawn(process.execPath,['scripts/server.mjs'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','pipe']});
 let browser;
@@ -14,6 +44,7 @@ try{
     await page.goto(url);await page.locator('#map-loading').waitFor({state:'hidden'});
     await page.locator('#dungeon').selectOption('Level.ID.UrrakMarkets');await page.locator('#map-loading').waitFor({state:'hidden'});
     await page.waitForLoadState('networkidle');
+    await checkMarkerScale(page);
     const empowered=page.locator('#empowered');
     if(await empowered.isEnabled()&&await empowered.getAttribute('aria-pressed')==='false')await empowered.click();
     await page.mouse.move(0,0);
@@ -38,10 +69,12 @@ try{
     await page.locator('.pull-card').first().click();
     assert.ok(await assigned.evaluate(node=>node.isConnected&&!!node.querySelector('.assigned-ring')));
     // Zoom updates layout/size while retaining the SVG nodes and images.
-    const diameter=await ring.evaluate(node=>node.getBoundingClientRect().width);
+    const diameter=await diameterOf(ring);
+    const mapImage=page.locator('#map-image'),fitWidth=(await mapImage.boundingBox()).width;
     const zoomHandle=await marker.elementHandle(),portrait=await marker.locator('image').elementHandle();
     await page.locator('#map').dispatchEvent('wheel',{deltaY:-100,clientX:700,clientY:550});
-    assert.ok((await ring.boundingBox()).width>diameter);
+    const zoom=(await mapImage.boundingBox()).width/fitWidth;
+    assert.ok(zoom>1&&Math.abs(await diameterOf(ring)-diameter*Math.sqrt(zoom))<.01,'wheel zoom does not change the automatic size factor');
     assert.ok(await zoomHandle.evaluate(node=>node.isConnected),'zoom keeps marker nodes');
     if(portrait)assert.ok(await portrait.evaluate(node=>node.isConnected),'zoom keeps portrait images');
     // The focus halo deliberately pulses; compare the actual map geometry.

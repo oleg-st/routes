@@ -601,14 +601,20 @@ function fitMap(){
   }
   renderMap();
 }
-function scale(){const r=$('#map').getBoundingClientRect();return Math.max(view.w/Math.max(r.width,1),view.h/Math.max(r.height,1));}
-function mapMarkerRadius(unit){
-  const bounds=$('#map').getBoundingClientRect();
-  // SVG fits both axes. A tall focus frame can be height-limited even when
-  // its narrow viewBox width suggests a much larger zoom.
-  const baseUnit=Math.max(baseView.w/Math.max(bounds.width,1),baseView.h/Math.max(bounds.height,1));
-  const mobileScale=matchMedia('(max-width:760px)').matches?1/3:1;
-  return enemyMarkerRadius(Number($('#marker-size').value),baseUnit/unit,$('#show-mob-icons').checked)*unit*mobileScale;
+function scale(frame=view,bounds=$('#map').getBoundingClientRect()){
+  return Math.max(frame.w/Math.max(bounds.width,1),frame.h/Math.max(bounds.height,1));
+}
+function mapMarkerMetrics(){
+  const bounds=$('#map').getBoundingClientRect(),unit=scale(view,bounds),baseUnit=scale(baseView,bounds);
+  // Measure the whole map at fit in CSS pixels, even when zoomed in.
+  // A 2560px window with the 310px sidebar retains the original desktop size.
+  const fitWidth=baseView.w/baseUnit;
+  const size=Math.max(1/3,Math.min(1,fitWidth/2250));
+  const radius=enemyMarkerRadius(Number($('#marker-size').value),baseUnit/unit,$('#show-mob-icons').checked)*unit*size;
+  // As portraits shrink, leave more of each face visible and tighten the hull.
+  // At half size, keep outlines legible and leave a pixel between portraits.
+  const strokeScale=Math.max(.5,size),compact=2*(1-strokeScale);
+  return {unit,radius,strokeScale,compact,padding:(9-5*compact)*unit};
 }
 function colorAtPull(index){
   return route.pulls[index]?.color??nextPullColor(route.pulls.length,route.pulls.map(p=>p.color));
@@ -1030,30 +1036,30 @@ function renderWarpstones(stones,unit,obstacles,labelObstacles){
     root.append(pair);
   }
 }
-function renderMapStart(unit){
+function renderMapStart(metrics){
   const root=$('#map-start');root.replaceChildren();startMarker=null;
   const point=mapStart(dungeon,mapLayer);if(!point)return;
-  const [x,y]=point,marker=svg('g',{transform:`translate(${x} ${y}) scale(${unit})`,role:'img','aria-label':'Dungeon start'});
+  const [x,y]=point,marker=svg('g',{role:'img','aria-label':'Dungeon start'});
   marker.append(svg('title',{},'Dungeon start'),
     svg('circle',{r:14,fill:'#17231f',stroke:'#8dd7b5','stroke-width':2}),
     svg('path',{d:'M -4 8 V -8 M -4 -7 H 7 L 4 -3 L 7 1 H -4',fill:'none',stroke:'#c8f7df','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round'}),
     svg('text',{x:0,y:28,'text-anchor':'middle','font-family':'Segoe UI,sans-serif','font-size':11,'font-weight':800,'letter-spacing':1,fill:'#e3fff0',stroke:'#12231b','stroke-width':3,'stroke-linejoin':'round','paint-order':'stroke'},'START'));
   root.append(marker);
-  startMarker={group:marker,x,y};resizeMapStart(unit);
+  startMarker={group:marker,x,y};resizeMapStart(metrics);
 }
-function resizeMapStart(unit){
+function resizeMapStart({unit,radius,compact}){
   if(!startMarker)return;
-  // On phones the entrance stays smaller than a boss even at overview zoom.
-  // Scale the flag and its label together, with a 10 px radius ceiling.
-  const size=matchMedia('(max-width:760px)').matches?Math.min(10*unit,mapMarkerRadius(unit)*1.5)/14:unit;
+  // On small maps cap the flag at 10px or half a boss, whichever is smaller.
+  const size=(1-compact)*unit+compact*Math.min(10*unit,radius*1.5)/14;
   const {group,x,y}=startMarker;
   group.setAttribute('transform',`translate(${x} ${y}) scale(${size})`);
 }
 function resizeMapMarkers(){
   markerScaleFrame=null;
   if(!renderedMarkerRadius)return;
-  const unit=scale();resizeMapStart(unit);
-  const factor=mapMarkerRadius(unit)/renderedMarkerRadius;
+  const metrics=mapMarkerMetrics(),{unit,radius}=metrics;
+  resizeMapStart(metrics);
+  const factor=radius/renderedMarkerRadius;
   if(factor===markerScaleFactor)return;
   markerScaleFactor=factor;
   // Portraits scale around their map points. Pull labels keep the same
@@ -1095,7 +1101,7 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
   $('#enemy-menu').hidden=true;$('#tooltip').hidden=true;
   // Read the viewport before changing the viewBox so a wheel tick doesn't
   // force layout of the old SVG geometry at the new zoom.
-  const unit=mapRenderDeferred?null:scale(),radius=mapRenderDeferred?null:mapMarkerRadius(unit);
+  const metrics=mapRenderDeferred?null:mapMarkerMetrics();
   $('#map').setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);
   // Resize at most once per frame during a pinch; collision avoidance waits
   // until the gesture ends so marker centers never shuffle under fingers.
@@ -1104,6 +1110,7 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
     cursorUI?.refresh();return;
   }
   cancelAnimationFrame(markerScaleFrame);markerScaleFrame=null;
+  const {unit,radius,compact,padding}=metrics;
   const showIcons=$('#show-mob-icons').checked,owners=assigned();
   pullsOnly=pullsOnly&&!logPreview&&markerScaleFactor===1;
   renderedMarkerRadius=radius;markerScaleFactor=1;markerScaleTargets=[];
@@ -1115,17 +1122,17 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
   });
   const warpstones=mapWarpstones(unit);
   layoutMarkers.push(...warpstones);
-  const layoutKey=JSON.stringify([unit,layoutMarkers]);
+  const layoutKey=JSON.stringify([unit,compact,layoutMarkers]);
   if(layoutKey!==enemyMarkerLayoutKey){
     pullsOnly=false;
-    enemyMarkerCenters=separateMarkerCenters(layoutMarkers,0,.25,{tolerance:.02*unit});enemyMarkerLayoutKey=layoutKey;
+    enemyMarkerCenters=separateMarkerCenters(layoutMarkers,compact*unit,.25*(1-compact),{tolerance:.02*unit});enemyMarkerLayoutKey=layoutKey;
   }
   const visible=visiblePositions(),sorted=[...visible].sort((a,b)=>Number(enemies.get(a.id)?.isBoss)-Number(enemies.get(b.id)?.isBoss));
   // "Hide unselected" can change the visible set even on a single click.
   const reuseMarkers=(zoomOnly||pullsOnly)&&sorted.length===markerGeometry.size&&sorted.every(p=>markerGeometry.has(p.placementId));
   zoomOnly=zoomOnly&&reuseMarkers;
-  if(zoomOnly)resizeMapStart(unit);
-  else{renderMapStart(unit);renderBloodTowers();}
+  if(zoomOnly)resizeMapStart(metrics);
+  else{renderMapStart(metrics);renderBloodTowers();}
   if(!zoomOnly)renderCampfires();
   const labelObstacles=[],labels=[];
   const discs=owners.size||warpstones.length?visible.map(p=>({point:markerCoordinates(p),radius:radius*enemyMarkerScale(enemies.get(p.id))})):[];
@@ -1142,13 +1149,15 @@ function renderMap({zoomOnly=false,pullsOnly=false}={}){
     }
   }
   const markerRoot=$('#markers');
+  markerRoot.style.setProperty('--marker-stroke-scale',metrics.strokeScale);
   if(!reuseMarkers){markerRoot.replaceChildren();$('#patrols').replaceChildren();$('#status-badges').replaceChildren();markerGeometry=new Map();}
   $('#pack-labels').replaceChildren();$('#pack-efficiency').replaceChildren();$('#pack-health').replaceChildren();
   $('#pull-outlines').replaceChildren();$('#pull-labels').replaceChildren();
   const pullShadowTimeline=route.shadow?shadowTimeline(route,dungeon,enemies):[];
   for(const [i,pull] of route.pulls.entries()){
     const members=visible.filter(p=>owners.get(p.placementId)?.pull.id===pull.id);if(!members.length)continue;
-    const points=members.map(markerCoordinates),padding=radius*Math.max(...members.map(p=>enemyMarkerScale(enemies.get(p.id))))+9*unit,hull=pullOutline(points,padding),selected=pull.id===activePull;
+    const points=members.map(markerCoordinates),largest=radius*Math.max(...members.map(p=>enemyMarkerScale(enemies.get(p.id))));
+    const hull=pullOutline(points,largest+padding),selected=pull.id===activePull;
     const g=svg('g',{'data-pull-outline':pull.id,'pointer-events':'none'});
     g.append(svg('polygon',{points:hull.map(p=>p.join(',')).join(' '),fill:pull.color,'fill-opacity':selected?.28:.2,stroke:pull.color,'stroke-width':selected?3.5:2.5,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'}));
     $('#pull-outlines').append(g);
@@ -1453,9 +1462,9 @@ function drawAnnotation(d,root,unit,warpstones,shroudIndex,labelObstacles){
   root.append(g);
 }
 function splitPlan(line){
-  const unit=scale(),radius=mapMarkerRadius(unit);
+  const {radius,padding}=mapMarkerMetrics();
   const visible=currentPositions();
-  return planPullSplit({pulls:route.pulls,points:new Map(visible.map(p=>[p.placementId,markerCoordinates(p)])),padding:ids=>radius*Math.max(...ids.map(id=>enemyMarkerScale(enemies.get(positions.get(id)?.id))))+9*unit,start:mapStart(dungeon,mapLayer),bosses:visible.filter(p=>enemies.get(p.id)?.isBoss).map(p=>p.placementId)},line);
+  return planPullSplit({pulls:route.pulls,points:new Map(visible.map(p=>[p.placementId,markerCoordinates(p)])),padding:ids=>radius*Math.max(...ids.map(id=>enemyMarkerScale(enemies.get(positions.get(id)?.id))))+padding,start:mapStart(dungeon,mapLayer),bosses:visible.filter(p=>enemies.get(p.id)?.isBoss).map(p=>p.placementId)},line);
 }
 function renderSplitDraft(line){
   const root=$('#draft');root.replaceChildren();
@@ -1491,7 +1500,7 @@ function zoom(factor,at,pan=[0,0]){
   const anchor=at||[view.x+view.w/2,view.y+view.h/2],bounds=$('#map').getBoundingClientRect();
   // Use actual screen scale: auto-framing can change the viewBox aspect ratio.
   // Zoom out only as far as the whole-map fit, and in up to 24 times that scale.
-  const fitUnit=Math.max(baseView.w/Math.max(bounds.width,1),baseView.h/Math.max(bounds.height,1)),unit=scale();
+  const fitUnit=scale(baseView,bounds),unit=scale(view,bounds);
   factor=Math.max(fitUnit/(24*unit),Math.min(fitUnit/unit,factor));
   if(factor===1&&!pan.some(Boolean))return;
   view={x:anchor[0]+(view.x-anchor[0]+pan[0])*factor,y:anchor[1]+(view.y-anchor[1]+pan[1])*factor,w:view.w*factor,h:view.h*factor};renderMap({zoomOnly:true});
@@ -1602,7 +1611,7 @@ function focusEnemies(ids,{preserveZoom=false,fit=false,highlight=true}={}){
     // circles, including boss radii, rather than clipping them at the edge.
     // Expanding the frame changes screen-space marker sizes, so refine it.
     for(let attempt=0;attempt<8;attempt++){
-      const unit=scale(),radius=mapMarkerRadius(unit),bounds=ps.filter(p=>onMap(p,mapLayer)).map(p=>{
+      const {unit,radius}=mapMarkerMetrics(),bounds=ps.filter(p=>onMap(p,mapLayer)).map(p=>{
         const [x,y]=markerCoordinates(p),r=radius*enemyMarkerScale(enemies.get(p.id))+16*unit;
         return {left:x-r,right:x+r,top:y-r,bottom:y+r};
       });
@@ -2255,7 +2264,15 @@ function bind(){
   map.addEventListener('pointerup',e=>{
     if(endTouch(e))return;
     if(!drag)return;const state=drag;drag=null;map.classList.remove('dragging');if(map.hasPointerCapture(e.pointerId))map.releasePointerCapture(e.pointerId);suppressClick=state.moved;
-    if(state.split&&state.moved){commitSplit([state.start,point(e)]);return;}
+    if(state.split){
+      // Click events round coordinates. Use the same subpixel points for
+      // both gestures so a line beside a marker splits it consistently.
+      suppressClick=true;
+      if(state.moved)commitSplit([state.start,point(e)]);
+      else if(draft.length)commitSplit([draft[0],point(e)]);
+      else{draft.push(point(e));renderDraft();}
+      return;
+    }
     if(state.stone&&!state.moved&&e.button===0){suppressClick=true;toggleWarpstone(state.stone);return;}
     if(state.edit){
       suppressClick=true;
@@ -2285,11 +2302,10 @@ function bind(){
     if(entrance&&tool==='select'){toggleWarpstone(entrance);return;}
     const mob=e.target.closest('[data-placement]')?.dataset.placement;
     if(tool==='select'){if(mob)chooseEnemy(mob,e);return;}
-    if(['box','empowered','ghorn','witch'].includes(tool))return;
+    if(['box','split','empowered','ghorn','witch'].includes(tool))return;
     const pos=point(e);
     if(!canEdit())return;
     if(tool==='marker'){editMarker(null,pos);return;}
-    if(tool==='split'){draft.push(pos);if(draft.length===2)commitSplit(draft);else renderDraft();return;}
     draft.push(pos);if(['line','portal','invis'].includes(tool)&&draft.length===2){if(Math.hypot(pos[0]-draft[0][0],pos[1]-draft[0][1])<4*scale()){draft.pop();return;}commitDrawing();setTool('select');}else renderDraft();
   });
   map.addEventListener('keydown',e=>{

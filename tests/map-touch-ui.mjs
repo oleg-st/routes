@@ -26,9 +26,10 @@ try{
     });
     const initial=await view(),imageWidth=Number(await page.locator('#map-image').getAttribute('width'));
     assert.ok(Math.abs(initial.w-imageWidth/3)<.01,'mobile opens at 3× zoom');
-    const screenRadii=await page.locator('#markers .mob-ring').evaluateAll(nodes=>nodes.map(node=>({
-      radius:node.r.baseVal.value*node.getScreenCTM().a,boss:node.classList.contains('boss-ring'),
+    const readScreenRadii=()=>page.locator('#markers .mob-ring').evaluateAll(nodes=>nodes.map(node=>({
+      id:node.parentNode.dataset.placement,radius:node.r.baseVal.value*node.getScreenCTM().a,boss:node.classList.contains('boss-ring'),
     })));
+    const screenRadii=await readScreenRadii();
     const baseRadius=enemyMarkerRadius(Number(await page.locator('#marker-size').inputValue()),3,true);
     assert.ok(Math.abs(Math.min(...screenRadii.filter(r=>!r.boss).map(r=>r.radius))-baseRadius*enemyMarkerScale({baseHealth:0})/3)<.01,'mobile mob icons are three times smaller');
     assert.ok(screenRadii.filter(r=>r.boss).every(r=>Math.abs(r.radius-baseRadius*enemyMarkerScale({isBoss:true})/3)<.01),'boss icons are also three times smaller');
@@ -38,6 +39,19 @@ try{
     });
     const initialStart=await startState();
     assert.ok(initialStart.radius<=10&&initialStart.radius<=initialStart.bossRadius/2+.01,'mobile start flag is compact and smaller than bosses');
+    // Rotation crosses the sidebar breakpoint while the fitted map stays small.
+    const initialRadii=new Map(screenRadii.map(({id,radius})=>[id,radius]));
+    for(const viewport of [{width:844,height:390},{width:390,height:844}]){
+      await page.setViewportSize(viewport);
+      // Let the map's ResizeObserver finish before measuring the new SVG scale.
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.deepEqual(await view(),initial,'rotation keeps the 3× entrance view');
+      assert.ok(Math.abs((await startState()).radius-initialStart.radius)<.01,'rotation keeps the compact entrance flag');
+      const rotated=await readScreenRadii();
+      assert.equal(rotated.length,screenRadii.length);
+      for(const {id,radius} of rotated)assert.ok(Math.abs(radius-initialRadii.get(id))<.01,
+        `rotation keeps the mobile radius of ${id} at ${viewport.width}px`);
+    }
     const client=await context.newCDPSession(page);
     const touch=async(type,points)=>{
       await client.send('Input.dispatchTouchEvent',{
